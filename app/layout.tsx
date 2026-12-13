@@ -1,9 +1,10 @@
 
-// CREATED BY ALGHIFF
+ // CREATED BY ALGHIFF
 
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import ClientShell from '@/components/ClientShell'
+import Chatbot from '@/components/ui/Chatbot'
 
 export const metadata: Metadata = {
   title: 'Abdul Aziz | Portofolio',
@@ -65,6 +66,8 @@ export default function RootLayout({
         <ClientShell>
           {children}
         </ClientShell>
+
+        <Chatbot />
       </body>
     </html>
   )
