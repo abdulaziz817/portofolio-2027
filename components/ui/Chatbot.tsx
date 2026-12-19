@@ -225,7 +225,7 @@ const theme = "light" as const;
 
           setCurrentId(saved.currentId);
         }
-
+const [theme, setTheme] = useState<string>('light');
         if (saved.theme) {
           setTheme(saved.theme);
         }
