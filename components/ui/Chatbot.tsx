@@ -105,7 +105,7 @@ const toolHints: Record<Tool, string> = {
 };
 
 const initial =
-  "Halo! 👋 Gue **Tanya Si Aziz**, asisten virtual Abdul Aziz. Lu bisa ngobrol, analisis gambar/dokumen, atau membuat sesuatu dengan tools Nexa.";
+  "Halo! 👋 Gue **Tanya Si Aziz**, asisten virtual Abdul Aziz. Lu bisa ngobrol, analisis gambar/dokumen, atau membuat sesuatu..";
 
 /* ==================================================
    MAIN CHATBOT COMPONENT
@@ -1762,7 +1762,7 @@ const [theme, setTheme] = useState<string>('light');
       </p>
 
       <div className="nexa-about-footer">
-        <span>Powered by Nexa AI</span>
+        <span>Powered by Tanya Si Aziz</span>
         <span>© 2026</span>
       </div>
 
