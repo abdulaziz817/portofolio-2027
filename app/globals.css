@@ -2914,3 +2914,358 @@ html {
     padding: 10px;
   }
 }
+
+
+
+/* ==================================================
+   NEXA AI - VISION EXTENSION
+================================================== */
+
+.nexa-input-box.nexa-vision-input {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 12px;
+}
+
+.nexa-vision-input textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  max-height: 120px;
+  box-sizing: border-box;
+  resize: none;
+  background: transparent;
+}
+
+/* INPUT TOOLBAR */
+
+.nexa-input-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+
+.nexa-input-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* UPLOAD BUTTON */
+
+.nexa-upload-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border: 1px solid rgba(128, 128, 128, 0.2);
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.nexa-upload-button svg {
+  width: 18px;
+  height: 18px;
+}
+
+.nexa-upload-button:hover {
+  background: rgba(128, 128, 128, 0.12);
+  border-color: rgba(128, 128, 128, 0.35);
+}
+
+.nexa-upload-button.has-image {
+  background: rgba(128, 128, 128, 0.12);
+  border-color: rgba(128, 128, 128, 0.35);
+}
+
+.nexa-upload-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.nexa-upload-button:focus-visible,
+.nexa-remove-image:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+/* IMAGE PREVIEW */
+
+.nexa-image-preview {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 8px;
+  border: 1px solid rgba(128, 128, 128, 0.2);
+  border-radius: 12px;
+  background: rgba(128, 128, 128, 0.06);
+  animation: nexa-image-appear 0.2s ease;
+}
+
+.nexa-image-preview > img {
+  display: block;
+  width: 60px;
+  height: 60px;
+  object-fit: cover;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.nexa-image-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+}
+
+.nexa-image-info strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nexa-image-info span {
+  font-size: 10px;
+  opacity: 0.65;
+  line-height: 1.5;
+}
+
+/* REMOVE IMAGE */
+
+.nexa-remove-image {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(128, 128, 128, 0.12);
+  color: inherit;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.nexa-remove-image svg {
+  width: 13px;
+  height: 13px;
+}
+
+.nexa-remove-image:hover {
+  background: rgba(128, 128, 128, 0.25);
+}
+
+.nexa-remove-image:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* VISION LABEL */
+
+.nexa-vision-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border: 1px solid rgba(128, 128, 128, 0.12);
+  border-radius: 20px;
+  background: rgba(128, 128, 128, 0.08);
+  font-size: 10px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: inherit;
+}
+
+.nexa-vision-label svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* IMAGE ERROR */
+
+.nexa-image-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(239, 68, 68, 0.08);
+  color: #ef4444;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.nexa-image-error > svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.nexa-image-error > span {
+  flex: 1;
+}
+
+.nexa-image-error > button {
+  padding: 0 4px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+/* IMAGE INSIDE CHAT MESSAGE */
+
+.nexa-message-image {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 100%;
+  margin-bottom: 10px;
+}
+
+.nexa-message-image img {
+  display: block;
+  width: 100%;
+  max-width: 240px;
+  max-height: 240px;
+  object-fit: contain;
+  border-radius: 10px;
+}
+
+.nexa-message-image span {
+  font-size: 10px;
+  opacity: 0.65;
+  overflow-wrap: anywhere;
+}
+
+/* ASSISTANT VISION INDICATOR */
+
+.nexa-message-vision {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 7px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: rgba(128, 128, 128, 0.1);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.nexa-message-vision svg {
+  width: 11px;
+  height: 11px;
+}
+
+/* PROCESSING STATUS */
+
+.nexa-processing-label {
+  margin-top: 6px;
+  font-size: 10px;
+  opacity: 0.6;
+  line-height: 1.5;
+}
+
+/* SPINNER */
+
+.nexa-small-spinner {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(128, 128, 128, 0.25);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: nexa-vision-spin 0.8s linear infinite;
+}
+
+@keyframes nexa-vision-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes nexa-image-appear {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* MOBILE RESPONSIVE */
+
+@media (max-width: 480px) {
+  .nexa-input-box.nexa-vision-input {
+    padding: 10px;
+    gap: 6px;
+  }
+
+  .nexa-image-preview {
+    padding: 7px;
+    gap: 8px;
+  }
+
+  .nexa-image-preview > img {
+    width: 50px;
+    height: 50px;
+  }
+
+  .nexa-image-info strong {
+    font-size: 11px;
+  }
+
+  .nexa-image-info span {
+    font-size: 10px;
+  }
+
+  .nexa-message-image img {
+    max-width: 200px;
+    max-height: 220px;
+  }
+
+  .nexa-upload-button {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nexa-image-preview,
+  .nexa-small-spinner {
+    animation: none;
+  }
+}
+

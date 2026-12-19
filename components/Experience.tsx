@@ -13,21 +13,22 @@ interface Experience {
 }
 
 const EXPERIENCES: Experience[] = [
-  {
-    period: 'Juli 2026 — Sekarang',
-    role: 'Pemagangan Operator Produksi',
-    company: 'PT PVS Motor Company Indonesia',
-    description:
-      'Terlibat dalam kegiatan operasional produksi komponen body motor TVS, meliputi proses blowing, penyemprotan tiner pada permukaan komponen sebagai tahap persiapan sebelum pengecatan, serta proses packing. Mendukung kelancaran alur produksi dengan mengikuti prosedur operasional dan menjaga kondisi serta kerapian produk.',
-    skills: [
-      'Proses Blowing',
-      'Penyemprotan Tiner',
-      'Persiapan Komponen',
-      'Packing Body Motor',
-      'Operasional Produksi',
-      'Kerja Tim',
-    ],
-  },
+ {
+  period: 'Juli 2026 — Sekarang',
+  role: 'Pemagangan Operator Produksi',
+  company: 'PT TVS Motor Company Indonesia',
+  description:
+    'Terlibat dalam kegiatan operasional produksi pada bagian packing komponen cover frame body motor TVS. Bertanggung jawab membantu proses unmasking atau pelepasan masking pada komponen body motor setelah proses pengecatan, serta melakukan pengemasan produk (packing) sesuai prosedur yang ditetapkan. Menjaga kondisi, kebersihan, dan kerapian komponen agar tetap sesuai dengan standar sebelum melanjutkan ke proses berikutnya.',
+  skills: [
+    'Unmasking Cover Frame',
+    'Packing Body Motor',
+    'Penanganan Komponen',
+    'Pemeriksaan Kondisi Produk',
+    'Standar Operasional Produksi',
+    'Ketelitian Kerja',
+    'Kerja Tim',
+  ],
+},
   {
     period: '2017 — Sekarang',
     role: 'Founder & Pemimpin Kreatif Digital',

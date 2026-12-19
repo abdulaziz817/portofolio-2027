@@ -1,0 +1,2618 @@
+
+/* ==================================================
+   NEXA AI COMPLETE
+   TANYA SI AZIZ - CHATBOT USER INTERFACE
+================================================== */
+
+/* ==================================================
+   THEME VARIABLES
+================================================== */
+
+.nexa-widget.nexa-pro-root {
+  --nx-bg: #fbfaf8;
+  --nx-panel: #ffffff;
+  --nx-soft: #f1f0ed;
+  --nx-line: #e3e1dc;
+  --nx-text: #262624;
+  --nx-muted: #6d6d69;
+  --nx-accent: #2d2d2a;
+  --nx-accent-ink: #ffffff;
+  --nx-shadow: 0 16px 60px rgba(22, 22, 20, 0.17);
+  --nx-user: #efeeeb;
+
+  font-family: inherit;
+  color: var(--nx-text);
+  position: fixed;
+  bottom: 22px;
+  right: 22px;
+  z-index: 9999;
+  font-size: 13px;
+}
+
+/* DARK MODE */
+
+.nexa-pro-root[data-theme="dark"] {
+  --nx-bg: #18191c;
+  --nx-panel: #202125;
+  --nx-soft: #292a2f;
+  --nx-line: #383a40;
+  --nx-text: #f2f2ef;
+  --nx-muted: #a6a6ac;
+  --nx-accent: #e7e7e3;
+  --nx-accent-ink: #17181b;
+  --nx-shadow: 0 16px 60px #0009;
+  --nx-user: #303137;
+}
+
+/* SYSTEM THEME */
+
+@media (prefers-color-scheme: dark) {
+
+  .nexa-pro-root[data-theme="auto"] {
+    --nx-bg: #18191c;
+    --nx-panel: #202125;
+    --nx-soft: #292a2f;
+    --nx-line: #383a40;
+    --nx-text: #f2f2ef;
+    --nx-muted: #a6a6ac;
+    --nx-accent: #e7e7e3;
+    --nx-accent-ink: #17181b;
+    --nx-shadow: 0 16px 60px #0009;
+    --nx-user: #303137;
+  }
+
+}
+
+/* ==================================================
+   BASE STYLES
+================================================== */
+
+.nexa-pro-root *,
+.nexa-pro-root *::before,
+.nexa-pro-root *::after {
+  box-sizing: border-box;
+}
+
+.nexa-pro-root button,
+.nexa-pro-root select,
+.nexa-pro-root textarea {
+  font: inherit;
+  color: inherit;
+}
+
+.nexa-pro-root button {
+  cursor: pointer;
+  text-transform: none;
+  letter-spacing: normal;
+  border: 0;
+  padding: 0;
+  background: none;
+  line-height: inherit;
+}
+
+.nexa-pro-root button:disabled {
+  cursor: not-allowed;
+  opacity: 0.46;
+}
+
+.nexa-pro-root button:focus-visible,
+.nexa-pro-root a:focus-visible,
+.nexa-pro-root select:focus-visible,
+.nexa-pro-root textarea:focus-visible {
+  outline: 2px solid #9285cb;
+  outline-offset: 2px;
+}
+
+.nexa-pro-root svg {
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.nexa-pro-root button:not(:disabled):hover {
+  background: var(--nx-soft);
+}
+
+/* ==================================================
+   MAIN CHAT WINDOW
+================================================== */
+
+.nexa-pro-root .nexa-pro-window {
+  position: absolute;
+  top: auto;
+  left: auto;
+  bottom: 64px;
+  right: 0;
+
+  width: min(465px, calc(100vw - 32px));
+  height: min(735px, calc(100dvh - 105px));
+
+  min-height: 0;
+
+  display: flex;
+  flex-direction: column;
+
+  background: var(--nx-bg);
+  border: 1px solid var(--nx-line);
+  border-radius: 20px;
+  box-shadow: var(--nx-shadow);
+
+  overflow: hidden;
+  color: var(--nx-text);
+  isolation: isolate;
+}
+
+/* ==================================================
+   HEADER
+================================================== */
+
+.nexa-pro-root .nexa-pro-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 10px;
+  flex-shrink: 0;
+
+  padding: 15px 14px;
+
+  border-bottom: 1px solid var(--nx-line);
+  background: var(--nx-panel);
+}
+
+.nexa-pro-root .nexa-brand {
+  display: flex;
+  align-items: center;
+
+  gap: 10px;
+
+  min-width: 0;
+}
+
+.nexa-pro-root .nexa-logo {
+  position: relative;
+
+  display: grid;
+  place-items: center;
+
+  width: 40px;
+  height: 40px;
+
+  border: 1px solid var(--nx-line);
+  border-radius: 12px;
+
+  background: var(--nx-accent);
+  color: var(--nx-accent-ink);
+
+  flex-shrink: 0;
+}
+
+.nexa-pro-root .nexa-logo-sparkle {
+  position: absolute;
+
+  right: 4px;
+  top: 3px;
+}
+
+.nexa-pro-root .nexa-brand-info {
+  display: flex;
+  flex-direction: column;
+
+  min-width: 0;
+  gap: 4px;
+}
+
+.nexa-pro-root .nexa-brand-info strong {
+  font-size: 14px;
+  font-weight: 650;
+
+  white-space: nowrap;
+  letter-spacing: -0.2px;
+}
+
+.nexa-pro-root .nexa-brand-info span {
+  display: flex;
+  align-items: center;
+
+  gap: 5px;
+
+  font-size: 10px;
+
+  color: var(--nx-muted);
+
+  white-space: nowrap;
+}
+
+.nexa-pro-root .nexa-brand-info i {
+  width: 6px;
+  height: 6px;
+
+  border-radius: 50%;
+
+  background: #4aaf77;
+}
+
+.nexa-pro-root .nexa-header-actions {
+  display: flex;
+  align-items: center;
+
+  gap: 2px;
+
+  flex-shrink: 0;
+}
+
+/* ==================================================
+   ICON BUTTONS
+================================================== */
+
+.nexa-pro-root .nexa-icon-button {
+  width: 32px;
+  height: 32px;
+
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+
+  border-radius: 9px;
+
+  color: var(--nx-muted);
+
+  flex-shrink: 0;
+}
+
+.nexa-pro-root .nexa-icon-button:hover {
+  color: var(--nx-text);
+}
+
+/* ==================================================
+   CHAT MESSAGES AREA
+================================================== */
+
+.nexa-pro-root .nexa-pro-messages {
+  flex: 1;
+  min-height: 0;
+
+  overflow-y: auto;
+  overflow-x: hidden;
+
+  padding: 18px 14px;
+
+  display: flex;
+  flex-direction: column;
+
+  gap: 18px;
+
+  overscroll-behavior: contain;
+
+  scrollbar-width: thin;
+
+  margin: 0;
+
+  background: var(--nx-bg);
+}
+
+/* ==================================================
+   WELCOME SCREEN
+================================================== */
+
+.nexa-pro-root .nexa-welcome {
+  padding: 26px 4px 6px;
+
+  text-align: left;
+}
+
+.nexa-pro-root .nexa-welcome-icon {
+  width: 54px;
+  height: 54px;
+
+  border-radius: 16px;
+
+  background: var(--nx-panel);
+
+  border: 1px solid var(--nx-line);
+
+  display: grid;
+  place-items: center;
+
+  margin-bottom: 18px;
+}
+
+.nexa-pro-root .nexa-welcome h2 {
+  font-size: 22px;
+  line-height: 1.23;
+  letter-spacing: -0.6px;
+
+  margin: 0 0 12px;
+
+  font-weight: 650;
+}
+
+.nexa-pro-root .nexa-welcome p {
+  color: var(--nx-muted);
+  line-height: 1.65;
+}
+
+/* SUGGESTED QUESTIONS */
+
+.nexa-pro-root .nexa-suggestion-list {
+  display: grid;
+
+  grid-template-columns: 1fr 1fr;
+
+  gap: 8px;
+
+  margin-top: 22px;
+}
+
+.nexa-pro-root .nexa-suggestion-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 9px;
+
+  text-align: left;
+
+  padding: 12px 10px;
+
+  line-height: 1.4;
+
+  font-size: 12px;
+
+  border: 1px solid var(--nx-line);
+  border-radius: 10px;
+
+  background: var(--nx-panel);
+
+  color: var(--nx-text);
+}
+
+/* ==================================================
+   MESSAGE ROW
+================================================== */
+
+.nexa-pro-root .nexa-message-row {
+  display: flex;
+
+  gap: 8px;
+
+  align-items: flex-start;
+
+  max-width: 100%;
+
+  margin: 0;
+  padding: 0;
+}
+
+.nexa-pro-root .nexa-message-row.user {
+  justify-content: flex-end;
+}
+
+/* AVATAR */
+
+.nexa-pro-root .nexa-avatar {
+  flex: 0 0 28px;
+
+  width: 28px;
+  height: 28px;
+
+  display: grid;
+  place-items: center;
+
+  background: var(--nx-accent);
+  color: var(--nx-accent-ink);
+
+  font-size: 10px;
+
+  border-radius: 9px;
+
+  font-weight: 700;
+}
+
+/* MESSAGE CONTENT */
+
+.nexa-pro-root .nexa-message-content {
+  min-width: 0;
+
+  width: calc(100% - 36px);
+
+  display: flex;
+  flex-direction: column;
+
+  gap: 5px;
+}
+
+.nexa-pro-root
+  .nexa-message-row.user
+  .nexa-message-content {
+  align-items: flex-end;
+
+  width: auto;
+
+  max-width: 90%;
+}
+
+/* MESSAGE NAME */
+
+.nexa-pro-root .nexa-message-name {
+  font-size: 9px;
+
+  font-weight: 650;
+
+  letter-spacing: 1.1px;
+
+  color: var(--nx-muted);
+
+  display: flex;
+
+  gap: 7px;
+
+  align-items: center;
+
+  min-height: 15px;
+}
+
+/* MESSAGE BUBBLE */
+
+.nexa-pro-root .nexa-bubble {
+  max-width: 100%;
+  min-width: 0;
+
+  border: 1px solid var(--nx-line);
+
+  border-radius: 4px 13px 13px 13px;
+
+  background: var(--nx-panel);
+
+  padding: 11px 12px;
+
+  color: var(--nx-text);
+
+  font-size: 13px;
+
+  line-height: 1.65;
+
+  overflow-wrap: anywhere;
+
+  text-align: left;
+}
+
+.nexa-pro-root
+  .nexa-message-row.user
+  .nexa-bubble {
+  background: var(--nx-user);
+
+  border-radius: 13px 4px 13px 13px;
+
+  white-space: pre-wrap;
+}
+
+.nexa-pro-root .nexa-bubble p {
+  margin: 0;
+
+  line-height: 1.65;
+}
+
+/* ==================================================
+   MARKDOWN STYLING
+================================================== */
+
+.nexa-pro-root .nexa-markdown {
+  min-width: 0;
+  max-width: 100%;
+
+  overflow-wrap: anywhere;
+
+  line-height: 1.65;
+
+  font-size: 13px;
+}
+
+.nexa-pro-root .nexa-markdown > * + * {
+  margin-top: 0.7em;
+}
+
+.nexa-pro-root .nexa-markdown p {
+  margin: 0 0 0.7em;
+}
+
+.nexa-pro-root .nexa-markdown p:last-child {
+  margin-bottom: 0;
+}
+
+.nexa-pro-root .nexa-markdown h1,
+.nexa-pro-root .nexa-markdown h2,
+.nexa-pro-root .nexa-markdown h3 {
+  font-size: 15px;
+
+  line-height: 1.4;
+
+  margin: 1em 0 0.5em;
+
+  font-weight: 700;
+}
+
+.nexa-pro-root .nexa-markdown h1:first-child,
+.nexa-pro-root .nexa-markdown h2:first-child,
+.nexa-pro-root .nexa-markdown h3:first-child {
+  margin-top: 0;
+}
+
+.nexa-pro-root .nexa-markdown ul,
+.nexa-pro-root .nexa-markdown ol {
+  padding-left: 1.3em;
+
+  margin: 0.4em 0;
+
+  list-style: revert;
+}
+
+.nexa-pro-root .nexa-markdown a,
+.nexa-pro-root .nexa-sources a {
+  color: inherit;
+
+  text-decoration: underline;
+
+  text-underline-offset: 3px;
+}
+
+/* INLINE CODE */
+
+.nexa-pro-root code {
+  font-family:
+    ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
+
+  font-size: 11px;
+
+  background: var(--nx-soft);
+
+  border-radius: 4px;
+
+  padding: 2px 4px;
+}
+
+/* CODE BLOCK */
+
+.nexa-pro-root pre {
+  font:
+    11px/1.55
+    ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
+
+  max-width: 100%;
+
+  overflow: auto;
+
+  padding: 12px;
+
+  background: var(--nx-soft);
+
+  border: 1px solid var(--nx-line);
+
+  border-radius: 8px;
+
+  margin: 8px 0;
+
+  white-space: pre;
+
+  word-break: normal;
+}
+
+.nexa-pro-root pre code {
+  background: none;
+  padding: 0;
+}
+
+/* ==================================================
+   VISION AND DOCUMENT LABELS
+================================================== */
+
+.nexa-pro-root .nexa-chip {
+  font-size: 9px;
+
+  letter-spacing: 0;
+
+  text-transform: none;
+
+  display: inline-flex;
+
+  gap: 4px;
+
+  align-items: center;
+
+  padding: 2px 5px;
+
+  border-radius: 5px;
+
+  background: var(--nx-soft);
+}
+
+/* ==================================================
+   MESSAGE ATTACHMENTS
+================================================== */
+
+.nexa-pro-root .nexa-message-attachment {
+  display: flex;
+  flex-direction: column;
+
+  gap: 5px;
+
+  margin-bottom: 7px;
+
+  font-size: 10px;
+
+  color: var(--nx-muted);
+
+  min-width: 0;
+}
+
+.nexa-pro-root .nexa-message-attachment img {
+  display: block;
+
+  width: auto;
+
+  max-width: min(240px, 100%);
+
+  max-height: 190px;
+
+  object-fit: contain;
+
+  border-radius: 9px;
+}
+
+/* ==================================================
+   ANSWER ACTIONS
+================================================== */
+
+.nexa-pro-root .nexa-answer-actions {
+  display: flex;
+  align-items: center;
+
+  gap: 2px;
+
+  color: var(--nx-muted);
+
+  font-size: 10px;
+}
+
+.nexa-pro-root .nexa-answer-actions button {
+  display: grid;
+  place-items: center;
+
+  width: 28px;
+  height: 26px;
+
+  border-radius: 6px;
+}
+
+.nexa-pro-root
+  .nexa-answer-actions
+  button[data-active="true"] {
+  color: #598e6b;
+
+  background: var(--nx-soft);
+}
+
+/* ==================================================
+   SOURCE REFERENCES
+================================================== */
+
+.nexa-pro-root .nexa-sources {
+  font-size: 11px;
+
+  color: var(--nx-muted);
+
+  margin: 0;
+
+  padding: 5px 0;
+}
+
+.nexa-pro-root .nexa-sources summary {
+  display: flex;
+
+  align-items: center;
+
+  gap: 5px;
+
+  cursor: pointer;
+}
+
+.nexa-pro-root .nexa-sources a {
+  display: flex;
+
+  justify-content: space-between;
+
+  align-items: center;
+
+  gap: 8px;
+
+  text-decoration: none;
+
+  padding: 6px 0;
+
+  overflow-wrap: anywhere;
+
+  font-size: 11px;
+
+  color: var(--nx-text);
+}
+
+/* ==================================================
+   LOADING ANIMATION
+================================================== */
+
+.nexa-pro-root .nexa-loading {
+  display: flex;
+
+  gap: 5px;
+
+  padding: 8px 0;
+
+  align-items: center;
+}
+
+.nexa-pro-root .nexa-loading span {
+  width: 6px;
+  height: 6px;
+
+  border-radius: 50%;
+
+  background: var(--nx-muted);
+
+  animation: nx-pulse 1s infinite alternate;
+}
+
+.nexa-pro-root .nexa-loading span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.nexa-pro-root .nexa-loading span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes nx-pulse {
+
+  from {
+
+    opacity: 0.25;
+
+    transform: translateY(0);
+
+  }
+
+  to {
+
+    opacity: 1;
+
+    transform: translateY(-3px);
+
+  }
+
+}
+
+/* STREAMING CURSOR */
+
+.nexa-pro-root .nexa-stream-cursor {
+  display: inline-block;
+
+  width: 6px;
+  height: 13px;
+
+  border-radius: 2px;
+
+  background: var(--nx-muted);
+
+  animation: nx-pulse 0.7s infinite alternate;
+}
+
+.nexa-pro-root .nexa-status-note {
+  display: block;
+
+  color: var(--nx-muted);
+
+  font-size: 11px;
+
+  margin-top: 6px;
+}
+
+/* ==================================================
+   CHAT FOOTER
+================================================== */
+
+.nexa-pro-root .nexa-pro-footer {
+  position: relative;
+
+  flex-shrink: 0;
+
+  padding: 10px 12px;
+
+  background: var(--nx-bg);
+
+  border-top: 1px solid var(--nx-line);
+}
+
+/* INPUT BOX */
+
+.nexa-pro-root .nexa-pro-input {
+  display: flex;
+  flex-direction: column;
+
+  gap: 7px;
+
+  align-items: stretch;
+
+  padding: 9px 10px;
+
+  background: var(--nx-panel);
+
+  border: 1px solid var(--nx-line);
+
+  border-radius: 14px;
+
+  margin: 0;
+}
+
+.nexa-pro-root .nexa-pro-input.is-dragging {
+  border: 2px dashed #9587ce;
+}
+
+/* TEXT AREA */
+
+.nexa-pro-root .nexa-pro-input textarea {
+  display: block;
+
+  height: auto;
+
+  min-height: 30px;
+
+  max-height: 110px;
+
+  box-sizing: border-box;
+
+  width: 100%;
+
+  border: none;
+
+  background: none;
+
+  padding: 4px 3px;
+
+  resize: none;
+
+  outline: none;
+
+  font-size: 13px;
+
+  line-height: 1.55;
+}
+
+.nexa-pro-root textarea::placeholder {
+  color: var(--nx-muted);
+}
+
+/* ==================================================
+   COMPOSER TOOLBAR
+================================================== */
+
+.nexa-pro-root .nexa-composer-toolbar,
+.nexa-pro-root .nexa-composer-left,
+.nexa-pro-root .nexa-composer-right {
+  display: flex;
+
+  align-items: center;
+
+  gap: 6px;
+
+  min-width: 0;
+}
+
+.nexa-pro-root .nexa-composer-toolbar {
+  justify-content: space-between;
+}
+
+.nexa-pro-root .nexa-composer-left {
+  flex: 1;
+}
+
+.nexa-pro-root .nexa-composer-right {
+  flex-shrink: 0;
+}
+
+/* ATTACHMENT BUTTON */
+
+.nexa-pro-root .nexa-attach-button {
+  border: 1px solid var(--nx-line);
+
+  border-radius: 50%;
+}
+
+/* AI TOOLS BUTTON */
+
+.nexa-pro-root .nexa-tool-button {
+  height: 32px;
+
+  max-width: 175px;
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  gap: 5px;
+
+  border: 1px solid var(--nx-line);
+
+  border-radius: 20px;
+
+  padding: 0 9px;
+
+  font-size: 11px;
+
+  color: var(--nx-muted);
+}
+
+.nexa-pro-root .nexa-tool-button span {
+  min-width: 0;
+
+  overflow: hidden;
+
+  text-overflow: ellipsis;
+
+  white-space: nowrap;
+}
+
+/* SEND BUTTON */
+
+.nexa-pro-root .nexa-send-button {
+  width: 35px;
+  height: 35px;
+
+  display: grid;
+  place-items: center;
+
+  border-radius: 11px;
+
+  background: var(--nx-accent);
+
+  color: var(--nx-accent-ink);
+
+  flex-shrink: 0;
+}
+
+.nexa-pro-root
+  .nexa-send-button:hover:not(:disabled) {
+  background: var(--nx-accent);
+
+  opacity: 0.86;
+}
+
+/* ACTIVE AI MODE */
+
+.nexa-pro-root .nexa-mode-icon {
+  display: flex;
+
+  color: #9587ce;
+}
+
+/* DISCLAIMER */
+
+.nexa-pro-root .nexa-disclaimer {
+  text-align: center;
+
+  color: var(--nx-muted);
+
+  font-size: 10px;
+
+  margin: 7px 0 0;
+
+  line-height: 1.3;
+}
+
+/* ==================================================
+   DROPDOWN MENUS
+================================================== */
+
+.nexa-pro-root .nexa-dropdown {
+  position: relative;
+
+  min-width: 0;
+}
+
+.nexa-pro-root .nexa-menu {
+  position: absolute;
+
+  bottom: calc(100% + 10px);
+
+  left: 0;
+
+  z-index: 12;
+
+  width: 215px;
+
+  max-width: min(
+    280px,
+    calc(100vw - 44px)
+  );
+
+  max-height: min(
+    480px,
+    calc(100dvh - 240px)
+  );
+
+  overflow: auto;
+
+  background: var(--nx-panel);
+
+  border: 1px solid var(--nx-line);
+
+  border-radius: 12px;
+
+  padding: 6px;
+
+  box-shadow: 0 10px 35px #0002;
+}
+
+.nexa-pro-root .nexa-tool-menu {
+  width: 260px;
+
+  left: -34px;
+}
+
+.nexa-pro-root .nexa-menu button {
+  width: 100%;
+
+  display: flex;
+
+  align-items: center;
+
+  gap: 10px;
+
+  text-align: left;
+
+  padding: 9px;
+
+  border-radius: 8px;
+
+  font-size: 12px;
+}
+
+.nexa-pro-root .nexa-menu button div {
+  flex: 1;
+
+  min-width: 0;
+
+  line-height: 1.4;
+}
+
+.nexa-pro-root .nexa-menu small {
+  display: block;
+
+  font-size: 10px;
+
+  color: var(--nx-muted);
+
+  margin-top: 3px;
+
+  line-height: 1.25;
+}
+
+.nexa-pro-root .nexa-menu-title {
+  font-size: 10px;
+
+  color: var(--nx-muted);
+
+  padding: 6px 9px 4px;
+
+  font-weight: 600;
+}
+
+/* TOOL OPTIONS */
+
+.nexa-pro-root .nexa-tool-options {
+  border-top: 1px solid var(--nx-line);
+
+  padding: 5px;
+}
+
+.nexa-pro-root .nexa-tool-options label {
+  display: flex;
+
+  align-items: center;
+
+  gap: 7px;
+
+  font-size: 12px;
+
+  padding: 6px 2px;
+}
+
+.nexa-pro-root .nexa-tool-options select,
+.nexa-pro-root .nexa-tool-options input {
+  margin-left: auto;
+}
+
+.nexa-pro-root select {
+  padding: 4px 6px;
+
+  background: var(--nx-panel);
+
+  border: 1px solid var(--nx-line);
+
+  border-radius: 6px;
+
+  font-size: 11px;
+}
+
+/* ==================================================
+   CHAT HISTORY AND SETTINGS PANEL
+================================================== */
+
+.nexa-pro-root .nexa-top-panel {
+  position: absolute;
+
+  top: 71px;
+
+  left: 0;
+  right: 0;
+
+  z-index: 20;
+
+  padding: 14px;
+
+  background: var(--nx-panel);
+
+  border-bottom: 1px solid var(--nx-line);
+
+  box-shadow: 0 16px 35px #0002;
+
+  max-height: 65%;
+
+  overflow: auto;
+}
+
+.nexa-pro-root .nexa-panel-title {
+  display: flex;
+
+  justify-content: space-between;
+
+  align-items: center;
+
+  gap: 10px;
+
+  margin-bottom: 5px;
+}
+
+.nexa-pro-root .nexa-muted {
+  color: var(--nx-muted);
+
+  font-size: 11px;
+
+  line-height: 1.45;
+}
+
+/* HISTORY ITEM */
+
+.nexa-pro-root .nexa-history-row {
+  display: flex;
+
+  gap: 4px;
+
+  align-items: center;
+
+  border-radius: 8px;
+
+  margin-top: 3px;
+}
+
+.nexa-pro-root
+  .nexa-history-row[data-active="true"] {
+  background: var(--nx-soft);
+}
+
+.nexa-pro-root
+  .nexa-history-row > button:first-child {
+  flex: 1;
+
+  display: flex;
+
+  gap: 8px;
+
+  align-items: center;
+
+  min-width: 0;
+
+  text-align: left;
+
+  padding: 9px;
+
+  border-radius: 8px;
+}
+
+.nexa-pro-root
+  .nexa-history-row > button:first-child span {
+  overflow: hidden;
+
+  white-space: nowrap;
+
+  text-overflow: ellipsis;
+}
+
+/* SETTINGS */
+
+.nexa-pro-root .nexa-setting {
+  display: flex;
+
+  justify-content: space-between;
+
+  align-items: center;
+
+  gap: 8px;
+
+  padding: 10px 0;
+
+  font-size: 12px;
+
+  border-bottom: 1px solid var(--nx-line);
+}
+
+.nexa-pro-root .nexa-setting-actions {
+  display: flex;
+
+  gap: 6px;
+
+  margin: 10px 0;
+}
+
+/* ==================================================
+   BUTTON VARIANTS
+================================================== */
+
+.nexa-pro-root .nexa-small-btn,
+.nexa-pro-root .nexa-primary {
+  display: inline-flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  gap: 6px;
+
+  border: 1px solid var(--nx-line);
+
+  border-radius: 7px;
+
+  padding: 6px 9px;
+
+  font-size: 11px;
+
+  font-weight: 550;
+}
+
+.nexa-pro-root .nexa-primary {
+  background: var(--nx-accent);
+
+  color: var(--nx-accent-ink);
+
+  padding: 9px 12px;
+
+  border: 0;
+}
+
+.nexa-pro-root .nexa-primary:hover:not(:disabled) {
+  background: var(--nx-accent);
+
+  opacity: 0.85;
+}
+
+.nexa-pro-root .nexa-danger {
+  color: #c96969;
+}
+
+/* ==================================================
+   IMAGE AND DOCUMENT PREVIEW
+================================================== */
+
+.nexa-pro-root .nexa-attachment-preview {
+  display: flex;
+
+  gap: 9px;
+
+  align-items: center;
+
+  padding: 7px;
+
+  background: var(--nx-soft);
+
+  border: 1px solid var(--nx-line);
+
+  border-radius: 10px;
+
+  min-width: 0;
+}
+
+.nexa-pro-root .nexa-attachment-preview img,
+.nexa-pro-root .nexa-doc-icon {
+  height: 50px;
+  width: 50px;
+
+  object-fit: cover;
+
+  border-radius: 7px;
+
+  flex: none;
+}
+
+.nexa-pro-root .nexa-doc-icon {
+  display: grid;
+
+  place-items: center;
+
+  background: var(--nx-panel);
+}
+
+.nexa-pro-root
+  .nexa-attachment-preview
+  > div:not(.nexa-doc-icon) {
+  flex: 1;
+
+  min-width: 0;
+}
+
+.nexa-pro-root .nexa-attachment-preview strong,
+.nexa-pro-root .nexa-attachment-preview span {
+  display: block;
+
+  white-space: nowrap;
+
+  overflow: hidden;
+
+  text-overflow: ellipsis;
+
+  font-size: 11px;
+}
+
+.nexa-pro-root .nexa-attachment-preview span {
+  font-size: 10px;
+
+  color: var(--nx-muted);
+
+  margin-top: 4px;
+}
+
+/* ==================================================
+   CONTEXT, ERROR AND PROCESSING STATUS
+================================================== */
+
+.nexa-pro-root .nexa-context-chip,
+.nexa-pro-root .nexa-error,
+.nexa-pro-root .nexa-working {
+  display: flex;
+
+  align-items: center;
+
+  gap: 6px;
+
+  padding: 5px 8px;
+
+  font-size: 11px;
+
+  line-height: 1.3;
+
+  border-radius: 7px;
+
+  margin-bottom: 6px;
+
+  background: var(--nx-soft);
+}
+
+.nexa-pro-root .nexa-context-chip span,
+.nexa-pro-root .nexa-error span {
+  flex: 1;
+
+  min-width: 0;
+
+  overflow-wrap: anywhere;
+}
+
+.nexa-pro-root .nexa-context-chip button,
+.nexa-pro-root .nexa-error button {
+  margin-left: auto;
+
+  display: grid;
+
+  place-items: center;
+
+  min-width: 23px;
+
+  height: 23px;
+
+  border-radius: 6px;
+}
+
+/* ERROR STATUS */
+
+.nexa-pro-root .nexa-error {
+  background: #da535315;
+
+  color: #b95d55;
+}
+
+.nexa-pro-root[data-theme="dark"] .nexa-error {
+  color: #ffa59d;
+}
+
+/* PROCESSING STATUS */
+
+.nexa-pro-root .nexa-working {
+  margin: 0;
+
+  color: var(--nx-muted);
+}
+
+.nexa-pro-root .nexa-working button {
+  margin-left: auto;
+}
+
+/* SPINNER */
+
+.nexa-pro-root .nexa-spin {
+  animation: nx-spin 1s linear infinite;
+}
+
+@keyframes nx-spin {
+
+  to {
+
+    transform: rotate(360deg);
+
+  }
+
+}
+
+/* ==================================================
+   VOICE RECORDING
+================================================== */
+
+.nexa-pro-root .nexa-record-dot {
+  width: 8px;
+  height: 8px;
+
+  background: #dd6567;
+
+  border-radius: 50%;
+
+  animation: nx-pulse 0.6s infinite alternate;
+}
+
+.nexa-pro-root .is-recording {
+  color: #e17676;
+}
+
+/* ==================================================
+   ARTIFACT CONTAINER
+================================================== */
+
+.nexa-pro-root .nexa-artifact {
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 8px;
+
+  border: 1px solid var(--nx-line);
+
+  border-radius: 10px;
+
+  padding: 9px;
+
+  margin: 9px 0;
+
+  background: var(--nx-bg);
+
+  min-width: 0;
+
+  overflow: hidden;
+}
+
+/* ARTIFACT HEADER */
+
+.nexa-pro-root .nexa-artifact-head {
+  display: flex;
+
+  align-items: center;
+
+  justify-content: space-between;
+
+  gap: 7px;
+
+  min-width: 0;
+}
+
+.nexa-pro-root .nexa-artifact-head strong {
+  font-size: 12px;
+
+  display: flex;
+
+  align-items: center;
+
+  gap: 6px;
+
+  min-width: 0;
+
+  overflow-wrap: anywhere;
+
+  line-height: 1.35;
+}
+
+/* ==================================================
+   SMART CHART
+================================================== */
+
+.nexa-pro-root .nexa-chart {
+  width: 100%;
+
+  height: 225px;
+
+  min-width: 0;
+}
+
+.nexa-pro-root .recharts-default-tooltip {
+  background:
+    var(--nx-panel) !important;
+
+  border:
+    1px solid var(--nx-line) !important;
+
+  color:
+    var(--nx-text) !important;
+
+  font-size: 11px !important;
+
+  border-radius: 8px;
+}
+
+.nexa-pro-root .recharts-text {
+  fill: var(--nx-muted);
+}
+
+/* DATA TABLE */
+
+.nexa-pro-root table {
+  border-collapse: collapse;
+
+  font-size: 11px;
+
+  width: 100%;
+
+  margin-top: 6px;
+}
+
+.nexa-pro-root td,
+.nexa-pro-root th {
+  border: 1px solid var(--nx-line);
+
+  padding: 5px;
+
+  text-align: left;
+}
+
+/* ==================================================
+   LIVE CODE PREVIEW
+================================================== */
+
+.nexa-pro-root .nexa-tabs {
+  display: flex;
+
+  gap: 4px;
+
+  padding: 3px;
+
+  background: var(--nx-soft);
+
+  border-radius: 8px;
+}
+
+.nexa-pro-root .nexa-tabs button {
+  display: flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  gap: 5px;
+
+  padding: 7px 5px;
+
+  border-radius: 6px;
+
+  flex: 1;
+
+  font-size: 11px;
+}
+
+.nexa-pro-root
+  .nexa-tabs
+  button[data-active="true"] {
+  background: var(--nx-panel);
+
+  box-shadow: 0 1px 4px #0001;
+}
+
+/* PREVIEW EMPTY STATE */
+
+.nexa-pro-root .nexa-preview-empty {
+  display: flex;
+
+  flex-direction: column;
+
+  align-items: center;
+
+  gap: 10px;
+
+  padding: 16px;
+
+  text-align: center;
+
+  color: var(--nx-muted);
+
+  font-size: 12px;
+}
+
+/* PREVIEW IFRAME */
+
+.nexa-pro-root .nexa-preview-frame {
+  height: 280px;
+
+  width: 100%;
+
+  border: 1px solid var(--nx-line);
+
+  border-radius: 8px;
+
+  background: #ffffff;
+}
+
+/* ==================================================
+   GENERATED FILE CARD
+================================================== */
+
+.nexa-pro-root
+  .nexa-file-card
+  .nexa-primary {
+  align-self: flex-start;
+}
+
+/* ==================================================
+   SMART PORTFOLIO ACTIONS
+================================================== */
+
+.nexa-pro-root .nexa-action-list {
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 6px;
+
+  margin: 8px 0;
+}
+
+.nexa-pro-root .nexa-action-list a {
+  display: flex;
+
+  align-items: center;
+
+  justify-content: space-between;
+
+  gap: 9px;
+
+  padding: 9px;
+
+  border: 1px solid var(--nx-line);
+
+  border-radius: 8px;
+
+  color: var(--nx-text);
+
+  text-decoration: none;
+
+  background: var(--nx-bg);
+}
+
+.nexa-pro-root .nexa-action-list a:hover {
+  background: var(--nx-soft);
+}
+
+/* ==================================================
+   FLOATING LAUNCHER
+================================================== */
+
+.nexa-pro-root .nexa-launcher {
+  width: 54px;
+  height: 54px;
+
+  display: grid;
+
+  place-items: center;
+
+  border-radius: 17px;
+
+  background: var(--nx-accent);
+
+  color: var(--nx-accent-ink);
+
+  box-shadow: 0 6px 25px #0003;
+
+  position: static;
+
+  margin-left: auto;
+}
+
+.nexa-pro-root
+  .nexa-launcher:hover:not(:disabled) {
+  background: var(--nx-accent);
+
+  opacity: 0.9;
+}
+
+/* LAUNCHER GREETING */
+
+.nexa-pro-root .nexa-launcher-hint {
+  position: absolute;
+
+  bottom: 66px;
+
+  right: 0;
+
+  display: flex;
+
+  align-items: center;
+
+  gap: 9px;
+
+  border: 1px solid var(--nx-line);
+
+  background: var(--nx-panel);
+
+  border-radius: 12px;
+
+  padding: 10px;
+
+  box-shadow: var(--nx-shadow);
+
+  min-width: 205px;
+}
+
+.nexa-pro-root .nexa-launcher-hint div {
+  flex: 1;
+
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 3px;
+}
+
+.nexa-pro-root .nexa-launcher-hint span {
+  font-size: 10px;
+
+  color: var(--nx-muted);
+}
+
+/* ==================================================
+   MOBILE RESPONSIVE
+================================================== */
+
+@media (max-width: 520px) {
+
+  .nexa-widget.nexa-pro-root {
+    right: 12px;
+
+    bottom: 12px;
+  }
+
+  .nexa-pro-root .nexa-pro-window {
+    width: calc(100vw - 24px);
+
+    height: calc(100dvh - 90px);
+
+    bottom: 64px;
+
+    border-radius: 15px;
+  }
+
+  .nexa-pro-root .nexa-pro-header {
+    gap: 6px;
+
+    padding: 12px 10px;
+  }
+
+  .nexa-pro-root .nexa-logo {
+    width: 35px;
+
+    height: 35px;
+  }
+
+  .nexa-pro-root .nexa-brand-info strong {
+    font-size: 13px;
+  }
+
+  .nexa-pro-root .nexa-brand-info span {
+    font-size: 9px;
+  }
+
+  .nexa-pro-root .nexa-header-actions {
+    gap: 0;
+  }
+
+  .nexa-pro-root
+    .nexa-header-actions
+    .nexa-icon-button {
+    width: 29px;
+  }
+
+  .nexa-pro-root .nexa-pro-messages {
+    padding: 14px 10px;
+  }
+
+  .nexa-pro-root .nexa-pro-footer {
+    padding: 8px;
+  }
+
+  .nexa-pro-root .nexa-tool-button {
+    max-width: 155px;
+  }
+
+  .nexa-pro-root .nexa-welcome {
+    padding: 20px 2px 8px;
+  }
+
+  .nexa-pro-root .nexa-welcome h2 {
+    font-size: 20px;
+  }
+
+  .nexa-pro-root .nexa-top-panel {
+    top: 59px;
+  }
+
+  .nexa-pro-root .nexa-composer-left,
+  .nexa-pro-root .nexa-composer-right {
+    gap: 4px;
+  }
+
+  .nexa-pro-root .nexa-tool-menu {
+    left: -30px;
+
+    max-width: calc(100vw - 42px);
+  }
+
+}
+
+/* ==================================================
+   SHORT SCREEN RESPONSIVE
+================================================== */
+
+@media (max-height: 580px) {
+
+  .nexa-pro-root .nexa-pro-window {
+    height: calc(100dvh - 82px);
+  }
+
+  .nexa-pro-root .nexa-menu {
+    max-height: calc(100dvh - 215px);
+  }
+
+}
+
+/* ==================================================
+   REDUCED MOTION ACCESSIBILITY
+================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .nexa-pro-root * {
+    animation-duration: 0.01ms !important;
+
+    scroll-behavior: auto !important;
+
+    transition: none !important;
+  }
+
+}
+
+
+
+/* ==================================================
+   NEXA - GLOBAL THEME COLOR FIX
+   FIX WHITE TEXT ON LIGHT MODE
+   FIX BLACK TEXT ON DARK MODE
+================================================== */
+
+/* LIGHT THEME */
+.nexa-pro-root[data-theme="light"] {
+  color-scheme: light;
+
+  --nx-bg: #ffffff;
+  --nx-panel: #ffffff;
+  --nx-soft: #f5f5f5;
+  --nx-line: #e8e8e8;
+
+  --nx-text: #171717;
+  --nx-muted: #737373;
+
+  --nx-accent: #171717;
+  --nx-accent-ink: #ffffff;
+
+  --nx-user: #f1f1f1;
+
+  --nx-shadow: 0 16px 55px rgba(0,0,0,.12);
+}
+
+/* DARK THEME */
+.nexa-pro-root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --nx-bg: #171717;
+  --nx-panel: #202020;
+  --nx-soft: #292929;
+  --nx-line: #383838;
+
+  --nx-text: #f5f5f5;
+  --nx-muted: #a3a3a3;
+
+  --nx-accent: #f5f5f5;
+  --nx-accent-ink: #171717;
+
+  --nx-user: #303030;
+
+  --nx-shadow: 0 16px 55px rgba(0,0,0,.4);
+}
+
+/* AUTO: FOLLOW SYSTEM */
+@media (prefers-color-scheme: dark) {
+  .nexa-pro-root[data-theme="auto"] {
+    color-scheme: dark;
+
+    --nx-bg: #171717;
+    --nx-panel: #202020;
+    --nx-soft: #292929;
+    --nx-line: #383838;
+
+    --nx-text: #f5f5f5;
+    --nx-muted: #a3a3a3;
+
+    --nx-accent: #f5f5f5;
+    --nx-accent-ink: #171717;
+
+    --nx-user: #303030;
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  .nexa-pro-root[data-theme="auto"] {
+    color-scheme: light;
+
+    --nx-bg: #ffffff;
+    --nx-panel: #ffffff;
+    --nx-soft: #f5f5f5;
+    --nx-line: #e8e8e8;
+
+    --nx-text: #171717;
+    --nx-muted: #737373;
+
+    --nx-accent: #171717;
+    --nx-accent-ink: #ffffff;
+
+    --nx-user: #f1f1f1;
+  }
+}
+
+/* FORCE CHAT WINDOW COLORS */
+.nexa-pro-root .nexa-pro-window {
+  color: var(--nx-text) !important;
+  background: var(--nx-bg) !important;
+}
+
+/* HEADER */
+.nexa-pro-root .nexa-pro-header {
+  background: var(--nx-panel) !important;
+  color: var(--nx-text) !important;
+  border-color: var(--nx-line) !important;
+}
+
+.nexa-pro-root .nexa-brand-info strong {
+  color: var(--nx-text) !important;
+}
+
+.nexa-pro-root .nexa-brand-info span {
+  color: var(--nx-muted) !important;
+}
+
+/* MESSAGE AREA */
+.nexa-pro-root .nexa-pro-messages {
+  background: var(--nx-bg) !important;
+  color: var(--nx-text) !important;
+}
+
+/* AI BUBBLE */
+.nexa-pro-root .nexa-message-row.assistant .nexa-bubble {
+  background: var(--nx-panel) !important;
+  color: var(--nx-text) !important;
+  border-color: var(--nx-line) !important;
+}
+
+/* USER BUBBLE */
+.nexa-pro-root .nexa-message-row.user .nexa-bubble {
+  background: var(--nx-user) !important;
+  color: var(--nx-text) !important;
+  border-color: var(--nx-line) !important;
+}
+
+/* MARKDOWN: HEADINGS, TEXT, LISTS */
+.nexa-pro-root .nexa-markdown,
+.nexa-pro-root .nexa-markdown p,
+.nexa-pro-root .nexa-markdown strong,
+.nexa-pro-root .nexa-markdown em,
+.nexa-pro-root .nexa-markdown h1,
+.nexa-pro-root .nexa-markdown h2,
+.nexa-pro-root .nexa-markdown h3,
+.nexa-pro-root .nexa-markdown li,
+.nexa-pro-root .nexa-markdown blockquote {
+  color: var(--nx-text) !important;
+}
+
+/* LINKS */
+.nexa-pro-root .nexa-markdown a {
+  color: var(--nx-text) !important;
+  text-decoration-color: var(--nx-muted);
+}
+
+/* INLINE CODE */
+.nexa-pro-root .nexa-markdown code {
+  color: var(--nx-text) !important;
+  background: var(--nx-soft) !important;
+}
+
+/* CODE BLOCK */
+.nexa-pro-root .nexa-markdown pre {
+  color: var(--nx-text) !important;
+  background: var(--nx-soft) !important;
+  border-color: var(--nx-line) !important;
+}
+
+.nexa-pro-root .nexa-markdown pre code {
+  color: var(--nx-text) !important;
+}
+
+/* ARTIFACTS */
+.nexa-pro-root .nexa-artifact {
+  color: var(--nx-text) !important;
+  background: var(--nx-panel);
+  border-color: var(--nx-line);
+}
+
+.nexa-pro-root .nexa-artifact strong,
+.nexa-pro-root .nexa-artifact p,
+.nexa-pro-root .nexa-artifact h1,
+.nexa-pro-root .nexa-artifact h2,
+.nexa-pro-root .nexa-artifact h3 {
+  color: var(--nx-text) !important;
+}
+
+/* INPUT */
+.nexa-pro-root .nexa-pro-input {
+  background: var(--nx-panel) !important;
+  border-color: var(--nx-line) !important;
+}
+
+.nexa-pro-root .nexa-pro-input textarea {
+  color: var(--nx-text) !important;
+  caret-color: var(--nx-text);
+}
+
+.nexa-pro-root .nexa-pro-input textarea::placeholder {
+  color: var(--nx-muted) !important;
+}
+
+/* FOOTER */
+.nexa-pro-root .nexa-pro-footer {
+  background: var(--nx-bg) !important;
+  border-color: var(--nx-line) !important;
+}
+
+/* SETTINGS AND POPUPS */
+.nexa-pro-root .nexa-top-panel {
+  background: var(--nx-panel) !important;
+  color: var(--nx-text) !important;
+  border-color: var(--nx-line) !important;
+}
+
+.nexa-pro-root .nexa-setting,
+.nexa-pro-root .nexa-panel-title,
+.nexa-pro-root .nexa-muted {
+  color: var(--nx-muted);
+}
+
+/* DROPDOWN */
+.nexa-pro-root select,
+.nexa-pro-root option {
+  background: var(--nx-panel);
+  color: var(--nx-text);
+  border-color: var(--nx-line);
+}
+
+/* SCROLLBAR */
+.nexa-pro-root * {
+  scrollbar-color: var(--nx-muted) transparent;
+}
+
+/* REMOVE DARK TEXT IN DARK MODE */
+.nexa-pro-root[data-theme="dark"] .nexa-markdown,
+.nexa-pro-root[data-theme="dark"] .nexa-artifact {
+  color: #f5f5f5;
+}
+
+/* MOBILE */
+@media (max-width: 600px) {
+  .nexa-pro-root .nexa-pro-window {
+    width: calc(100vw - 20px);
+    right: -10px;
+    bottom: 64px;
+    height: min(735px, calc(100dvh - 100px));
+    border-radius: 18px;
+  }
+}
+
+
+/* ==========================================
+   NEXA - PERMANENT LIGHT MODE
+========================================== */
+
+.nexa-pro-root,
+.nexa-pro-root[data-theme],
+.nexa-pro-root * {
+  color-scheme: light !important;
+}
+
+.nexa-pro-root {
+  --nx-bg: #ffffff !important;
+  --nx-panel: #ffffff !important;
+  --nx-soft: #f5f5f5 !important;
+  --nx-line: #e5e5e5 !important;
+  --nx-text: #171717 !important;
+  --nx-muted: #737373 !important;
+  --nx-accent: #171717 !important;
+  --nx-accent-ink: #ffffff !important;
+  --nx-user: #f3f3f3 !important;
+
+  color: #171717 !important;
+  background: #ffffff !important;
+}
+
+.nexa-pro-root .nexa-pro-window,
+.nexa-pro-root .nexa-pro-header,
+.nexa-pro-root .nexa-pro-messages,
+.nexa-pro-root .nexa-pro-footer {
+  background: #ffffff !important;
+  color: #171717 !important;
+  border-color: #e5e5e5 !important;
+}
+
+.nexa-pro-root .nexa-message-row.assistant .nexa-bubble {
+  background: #ffffff !important;
+  color: #171717 !important;
+  border-color: #e5e5e5 !important;
+}
+
+.nexa-pro-root .nexa-message-row.user .nexa-bubble {
+  background: #f3f3f3 !important;
+  color: #171717 !important;
+  border-color: #e5e5e5 !important;
+}
+
+.nexa-pro-root .nexa-markdown,
+.nexa-pro-root .nexa-markdown *,
+.nexa-pro-root .nexa-artifact,
+.nexa-pro-root .nexa-artifact * {
+  color: #171717 !important;
+}
+
+.nexa-pro-root .nexa-markdown code,
+.nexa-pro-root .nexa-markdown pre {
+  background: #f5f5f5 !important;
+  color: #171717 !important;
+  border-color: #e5e5e5 !important;
+}
+
+.nexa-pro-root .nexa-pro-input,
+.nexa-pro-root .nexa-top-panel {
+  background: #ffffff !important;
+  color: #171717 !important;
+  border-color: #e5e5e5 !important;
+}
+
+.nexa-pro-root textarea,
+.nexa-pro-root input,
+.nexa-pro-root select {
+  background: #ffffff !important;
+  color: #171717 !important;
+  border-color: #e5e5e5 !important;
+}
+
+.nexa-pro-root textarea::placeholder {
+  color: #999999 !important;
+}
+
+.nexa-pro-root button {
+  color: #171717;
+}
+
+.nexa-settings-panel {
+  opacity: 0;
+  transform: translateY(-12px) scale(0.98);
+  visibility: hidden;
+  pointer-events: none;
+
+  transition:
+    opacity 220ms ease,
+    transform 220ms ease,
+    visibility 220ms;
+}
+
+.nexa-settings-panel[data-open="true"] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.nexa-about {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid #eaeaea;
+}
+
+.nexa-about-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nexa-about-info strong {
+  font-size: 13px;
+}
+
+.nexa-about-info span,
+.nexa-about p {
+  font-size: 11px;
+  color: #888;
+}
+
+.nexa-version {
+  display: inline-block;
+  margin-top: 9px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #f1f1f1;
+  font-size: 10px;
+  color: #555;
+}
+
+.nexa-about p {
+  line-height: 1.6;
+  margin-top: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nexa-settings-panel {
+    transition: none;
+  }
+}
+
+
+/* =====================================
+   SETTINGS PANEL - CLEAN UI
+===================================== */
+
+.nexa-settings-panel {
+  box-sizing: border-box;
+  padding: 18px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  opacity: 0;
+  transform: translateY(-8px) scale(.985);
+  visibility: hidden;
+  pointer-events: none;
+
+  transition:
+    opacity .2s ease,
+    transform .2s ease,
+    visibility .2s ease;
+}
+
+.nexa-settings-panel[data-open="true"] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  visibility: visible;
+  pointer-events: auto;
+}
+
+/* HEADER */
+
+.nexa-settings-panel .nexa-panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.nexa-settings-panel .nexa-panel-title strong {
+  font-size: 15px;
+  font-weight: 650;
+  color: #202020;
+}
+
+/* SECTION */
+
+.nexa-settings-section {
+  padding: 13px 0;
+  border-bottom: 1px solid #ededed;
+}
+
+.nexa-settings-section:first-of-type {
+  padding-top: 0;
+}
+
+.nexa-section-heading,
+.nexa-about-heading {
+  font-size: 11px;
+  font-weight: 650;
+  color: #888;
+  letter-spacing: .35px;
+  margin-bottom: 12px;
+}
+
+/* HISTORY OPTION */
+
+.nexa-settings-panel .nexa-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: #333;
+}
+
+.nexa-settings-panel .nexa-setting input {
+  accent-color: #222;
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.nexa-settings-panel .nexa-muted {
+  margin-top: 8px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: #929292;
+}
+
+/* EXPORT BUTTONS */
+
+.nexa-settings-panel .nexa-setting-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.nexa-settings-panel .nexa-small-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 12px;
+
+  border: 1px solid #e8e8e8;
+  border-radius: 9px;
+  background: #fff;
+
+  color: #333;
+  font-size: 11px;
+  font-weight: 550;
+
+  cursor: pointer;
+  transition:
+    background .18s ease,
+    border-color .18s ease,
+    transform .18s ease;
+}
+
+.nexa-settings-panel .nexa-small-btn:hover {
+  background: #f7f7f7;
+  border-color: #d5d5d5;
+}
+
+.nexa-settings-panel .nexa-small-btn:active {
+  transform: scale(.97);
+}
+
+.nexa-settings-panel .nexa-danger {
+  color: #bd5555;
+  border-color: #f0dddd;
+}
+
+.nexa-settings-panel .nexa-danger:hover {
+  background: #fff6f6;
+  border-color: #e9caca;
+}
+
+/* ABOUT */
+
+.nexa-about {
+  margin-top: 17px;
+  padding-top: 16px;
+  border-top: 1px solid #ededed;
+}
+
+.nexa-about-heading {
+  margin-bottom: 12px;
+}
+
+.nexa-about-card {
+  padding: 14px;
+  border: 1px solid #ededed;
+  border-radius: 12px;
+  background: #fafafa;
+}
+
+.nexa-about-header {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.nexa-about-logo {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+
+  border-radius: 11px;
+  background: #171717;
+  color: #fff;
+}
+
+.nexa-about-logo svg:last-child {
+  position: absolute;
+  top: 3px;
+  right: 2px;
+}
+
+.nexa-about-info {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nexa-about-info strong {
+  font-size: 13px;
+  font-weight: 650;
+  color: #222;
+}
+
+.nexa-about-info span {
+  font-size: 11px;
+  color: #888;
+}
+
+.nexa-version {
+  flex-shrink: 0;
+  padding: 5px 8px;
+  border: 1px solid #e6e6e6;
+  border-radius: 7px;
+  background: #fff;
+
+  color: #666;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.nexa-about-card p {
+  margin: 13px 0 0;
+  color: #777;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.nexa-about-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+
+  margin-top: 13px;
+  padding-top: 11px;
+  border-top: 1px solid #eaeaea;
+
+  color: #999;
+  font-size: 10px;
+}
+
+/* SCROLLBAR */
+
+.nexa-settings-panel::-webkit-scrollbar {
+  width: 5px;
+}
+
+.nexa-settings-panel::-webkit-scrollbar-thumb {
+  background: #d5d5d5;
+  border-radius: 10px;
+}
+
+.nexa-settings-panel::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ACCESSIBILITY */
+
+@media (prefers-reduced-motion: reduce) {
+  .nexa-settings-panel {
+    transition: none;
+  }
+}
+
+
+/* ==========================================
+   FIX BUTTON TEXT - GENERATED FILE
+========================================== */
+
+.nexa-pro-root .nexa-file-card .nexa-primary,
+.nexa-pro-root button.nexa-primary {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+
+  min-height: 38px !important;
+  padding: 9px 15px !important;
+
+  background: #171717 !important;
+  color: #ffffff !important;
+
+  border: 1px solid #171717 !important;
+  border-radius: 9px !important;
+
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  line-height: 1.4 !important;
+
+  white-space: nowrap !important;
+  text-decoration: none !important;
+  opacity: 1 !important;
+}
+
+.nexa-pro-root .nexa-file-card .nexa-primary:hover,
+.nexa-pro-root button.nexa-primary:hover {
+  background: #333333 !important;
+  color: #ffffff !important;
+}
+
+.nexa-pro-root .nexa-file-card .nexa-primary svg {
+  width: 15px;
+  height: 15px;
+  color: #ffffff !important;
+  flex-shrink: 0;
+}

@@ -2,511 +2,2775 @@
 "use client";
 
 import {
-  useState,
   useEffect,
   useRef,
+  useState,
   type FormEvent,
+  type ClipboardEvent,
   type KeyboardEvent,
 } from "react";
 
-import ReactMarkdown from "react-markdown";
+import {
+  MessageCircle,
+  X,
+  Plus,
+  History,
+  Settings2,
+  ArrowUp,
+  Image as ImageIcon,
+  FileText,
+  Mic,
+  Square,
+  AudioLines,
+  Volume2,
+  VolumeX,
+  Copy,
+  Check,
+  ThumbsUp,
+  ThumbsDown,
+  RefreshCw,
+  Pencil,
+  Brain,
+  Globe,
+  Code2,
+  ChartNoAxesCombined,
+  Download,
+  Compass,
+  ChevronDown,
+  Trash2,
+  ArrowUpRight,
+  LoaderCircle,
+  Sparkles,
+  PanelTop,
+  AlertCircle,
+} from "lucide-react";
 
-type Source = {
-  title: string;
-  url: string;
-};
+import {
+  DEFAULT_OPTIONS,
+  LIMITS,
+  TOOLS,
+  type Attachment,
+  type ChatEvent,
+  type ChatOptions,
+  type Message,
+  type Tool,
+} from "@/app/lib/ai/nexa-types";
 
-type Message = {
-  role: "user" | "assistant";
-  content: string;
-  sources?: Source[];
-};
+import {
+  id,
+  newThread,
+  readState,
+  writeState,
+  extractAttachment,
+  formatSize,
+  type Thread,
+} from "./nexa-client";
 
-type ChatResponse = {
-  answer?: string;
-  error?: string;
-  sources?: Source[];
-  mode?: "portfolio" | "general" | "greeting";
-};
+import { downloadArtifact } from "./nexa-artifacts";
 
-const initialMessage: Message = {
-  role: "assistant",
-  content:
-    "Halo! 👋 Gue **Tanya Si Aziz**, asisten virtual di website ini.\n\nGue bisa membantu lu mengenal Abdul Aziz, melihat pengalaman dan proyeknya, atau berdiskusi tentang berbagai topik lainnya.\n\nAda yang ingin lu tanyakan?",
-};
+import NexaArtifacts from "./NexaArtifacts";
+
+import "./nexa.css";
+
+/* ==================================================
+   CONFIGURATION
+================================================== */
+
+const basePath =
+  process.env.NEXT_PUBLIC_NEXA_BASE_PATH || "";
 
 const suggestions = [
   "Siapa Abdul Aziz?",
   "Apa keahlian Abdul Aziz?",
-  "Ceritakan pengalaman organisasi Aziz",
-  "Jelaskan perkembangan artificial intelligence",
+  "Ceritakan proyek Aziz",
+  "Bantu gue belajar coding",
 ];
 
-function isSafeUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
+const toolIcons = {
+  chat: MessageCircle,
+  chart: ChartNoAxesCombined,
+  preview: PanelTop,
+  file: Download,
+  python: Code2,
+  action: Compass,
+};
 
-    return (
-      url.protocol === "https:" ||
-      url.protocol === "http:"
-    );
-  } catch {
-    return false;
-  }
-}
+const toolHints: Record<Tool, string> = {
+  chat: "Tanyakan sesuatu...",
+  chart: "Masukkan data yang ingin divisualisasikan...",
+  preview: "Deskripsikan website atau aplikasi sederhana...",
+  file: "Sebutkan isi dan format file (PDF, Word, Excel...)",
+  python: "Masukkan perhitungan atau kode Python...",
+  action: "Halaman portofolio mana yang ingin lu lihat?",
+};
+
+const initial =
+  "Halo! 👋 Gue **Tanya Si Aziz**, asisten virtual Abdul Aziz. Lu bisa ngobrol, analisis gambar/dokumen, atau membuat sesuatu dengan tools Nexa.";
+
+/* ==================================================
+   MAIN CHATBOT COMPONENT
+================================================== */
 
 export default function Chatbot() {
-  const [isOpen, setIsOpen] = useState(false);
-  const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
+  /* =========================================
+     MAIN STATES
+  ========================================= */
 
-  const [showHint, setShowHint] = useState(false);
+  const [open, setOpen] = useState(false);
 
-  const [messages, setMessages] = useState<Message[]>([
-    initialMessage,
-  ]);
+  const [hint, setHint] = useState(false);
 
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [threads, setThreads] = useState<Thread[]>(
+    () => [newThread()]
+  );
 
-  // Pesan ajakan muncul otomatis dan menghilang.
+  const [currentId, setCurrentId] = useState("");
+
+  const [ready, setReady] = useState(false);
+
+const theme = "light" as const;
+
+  const [historyEnabled, setHistoryEnabled] =
+    useState(true);
+
+  const [menu, setMenu] = useState<
+    "none" | "attach" | "tools" | "history" | "settings"
+  >("none");
+
+  const [opts, setOpts] = useState<ChatOptions>({
+    ...DEFAULT_OPTIONS,
+  });
+
+  const [draft, setDraft] = useState("");
+
+  const [attachment, setAttachment] =
+    useState<Attachment | null>(null);
+
+  const [editId, setEditId] = useState("");
+
+  const [busy, setBusy] = useState(false);
+
+  const [working, setWorking] = useState("");
+
+  const [recording, setRecording] = useState(false);
+
+  const [error, setError] = useState("");
+
+  const [copied, setCopied] = useState("");
+
+  const [speaking, setSpeaking] = useState("");
+
+  const [dragging, setDragging] = useState(false);
+
+  /* =========================================
+     REFERENCES
+  ========================================= */
+
+  const lock = useRef(false);
+
+  const requestRef =
+    useRef<AbortController | null>(null);
+
+  const recorderRef =
+    useRef<MediaRecorder | null>(null);
+
+  const micRef = useRef<MediaStream | null>(null);
+
+  const timerRef =
+    useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const cancelVoiceRef = useRef(false);
+
+  const pickerRef = useRef<HTMLInputElement>(null);
+
+  const audioRef = useRef<HTMLInputElement>(null);
+
+  const textRef = useRef<HTMLTextAreaElement>(null);
+
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  const messageArea = useRef<HTMLDivElement>(null);
+
+  const nearBottom = useRef(true);
+
+  /* =========================================
+     ACTIVE CONVERSATION
+  ========================================= */
+
+  const thread =
+    threads.find((t) => t.id === currentId) ||
+    threads[0];
+
+  const messages = thread?.messages || [];
+
+  const disabled =
+    !ready || busy || !!working || recording;
+
+  const active =
+    attachment || thread?.activeAttachment || null;
+
+  /* ==================================================
+     LOAD LOCAL CHAT HISTORY
+  ================================================== */
+
   useEffect(() => {
-    const showTimer = window.setTimeout(() => {
-      setShowHint(true);
+    let alive = true;
+
+    readState()
+      .then((saved) => {
+        if (!alive || !saved) return;
+
+        if (saved.threads?.length) {
+          setThreads(saved.threads);
+
+          setCurrentId(saved.currentId);
+        }
+
+        if (saved.theme) {
+          setTheme(saved.theme);
+        }
+
+        setHistoryEnabled(
+          saved.historyEnabled !== false
+        );
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (alive) setReady(true);
+      });
+
+    const a = setTimeout(() => {
+      setHint(true);
     }, 1200);
 
-    const hideTimer = window.setTimeout(() => {
-      setShowHint(false);
+    const b = setTimeout(() => {
+      setHint(false);
     }, 6200);
 
     return () => {
-      window.clearTimeout(showTimer);
-      window.clearTimeout(hideTimer);
+      alive = false;
+
+      clearTimeout(a);
+      clearTimeout(b);
+
+      requestRef.current?.abort();
+
+      cancelVoiceRef.current = true;
+
+      if (
+        recorderRef.current?.state === "recording"
+      ) {
+        recorderRef.current.stop();
+      }
+
+      micRef.current
+        ?.getTracks()
+        .forEach((track) => track.stop());
+
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+      }
+
+      if (
+        typeof speechSynthesis !== "undefined"
+      ) {
+        speechSynthesis.cancel();
+      }
     };
   }, []);
 
-  // Scroll otomatis ke pesan terbaru.
+  /* ==================================================
+     SAVE CHAT HISTORY
+  ================================================== */
+
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({
-      behavior: "smooth",
-      block: "end",
-    });
-  }, [messages, loading]);
+    if (!ready || busy) return;
 
-  // Fokus otomatis hanya pada desktop.
-  useEffect(() => {
-    if (!isOpen) return;
+    const timer = setTimeout(() => {
+      // Simpan teks percakapan.
+      // File gambar dan dokumen asli tidak disimpan
+      // setelah pengguna melakukan reload.
 
-    if (window.matchMedia("(min-width: 768px)").matches) {
-      const timeout = window.setTimeout(() => {
-        inputRef.current?.focus();
-      }, 250);
+      const savedThreads = historyEnabled
+        ? threads.slice(0, 8).map((t) => ({
+            ...t,
 
-      return () => window.clearTimeout(timeout);
-    }
-  }, [isOpen]);
+            activeAttachment: null,
 
-  async function sendMessage(
-    event?: FormEvent<HTMLFormElement>,
-    customMessage?: string
-  ) {
-    event?.preventDefault();
+            messages: t.messages
+              .slice(-30)
+              .map(({ attachment, ...m }) => ({
+                ...m,
 
-    const question = (customMessage ?? input).trim();
-
-    if (!question || loading) return;
-
-    setInput("");
-
-    setMessages((previous) => [
-      ...previous,
-      {
-        role: "user",
-        content: question,
-      },
-    ]);
-
-    setLoading(true);
-
-    try {
-      const response = await fetch("/api/chat", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          message: question,
-        }),
-      });
-
-      const responseText = await response.text();
-
-      let data: ChatResponse;
-
-      try {
-        data = JSON.parse(responseText) as ChatResponse;
-      } catch {
-        throw new Error(
-          "Server memberikan respons yang tidak valid."
-        );
-      }
-
-      if (!response.ok) {
-        throw new Error(
-          data.error || "Tidak dapat menghubungi Tanya Si Aziz."
-        );
-      }
-
-      const sourceList = Array.isArray(data.sources)
-        ? data.sources
+                content: attachment
+                  ? "[Lampiran: " +
+                    attachment.name +
+                    "]\n" +
+                    m.content
+                  : m.content,
+              })),
+          }))
         : [];
 
-      const uniqueSources: Source[] = Array.from(
-        new Map(
-          sourceList
-            .filter(
-              (source) =>
-                source &&
-                typeof source.title === "string" &&
-                typeof source.url === "string" &&
-                isSafeUrl(source.url)
-            )
-            .map((source) => [source.url, source])
-        ).values()
-      );
+      void writeState({
+        threads: savedThreads,
 
-      setMessages((previous) => [
-        ...previous,
-        {
-          role: "assistant",
-          content:
-            typeof data.answer === "string"
-              ? data.answer
-              : "Maaf, gue belum bisa memberikan jawaban.",
-          sources: uniqueSources,
-        },
-      ]);
-    } catch (error) {
-      setMessages((previous) => [
-        ...previous,
-        {
-          role: "assistant",
-          content:
-            error instanceof Error
-              ? `Maaf, terjadi kendala: ${error.message}`
-              : "Terjadi kesalahan. Silakan coba lagi.",
-        },
-      ]);
-    } finally {
-      setLoading(false);
+        currentId: historyEnabled
+          ? thread?.id || ""
+          : "",
+
+        theme,
+
+        historyEnabled,
+      }).catch(() => {
+        setError(
+          "Riwayat lokal tidak dapat disimpan pada browser ini."
+        );
+      });
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [
+    threads,
+    theme,
+    historyEnabled,
+    ready,
+    busy,
+    thread?.id,
+  ]);
+
+  /* ==================================================
+     AUTO SCROLL
+  ================================================== */
+
+  useEffect(() => {
+    if (!open || !nearBottom.current) return;
+
+    bottomRef.current?.scrollIntoView({
+      block: "end",
+
+      behavior: busy ? "instant" : "smooth",
+    });
+  }, [messages, busy, open]);
+
+  /* ==================================================
+     AUTO FOCUS
+  ================================================== */
+
+  useEffect(() => {
+    if (
+      open &&
+      window.matchMedia("(min-width:768px)").matches
+    ) {
+      textRef.current?.focus();
     }
-  }
+  }, [open]);
 
-  function handleKeyDown(
-    event: KeyboardEvent<HTMLTextAreaElement>
+  /* ==================================================
+     CHAT MANAGEMENT
+  ================================================== */
+
+  function changeThread(
+    threadId: string,
+    fn: (thread: Thread) => Thread
   ) {
-    if (event.key === "Enter" && !event.shiftKey) {
-      event.preventDefault();
-      void sendMessage();
+    setThreads((previous) =>
+      previous.map((t) =>
+        t.id === threadId ? fn(t) : t
+      )
+    );
+  }
+
+  function resetComposer() {
+    setDraft("");
+
+    setAttachment(null);
+
+    setEditId("");
+
+    setError("");
+
+    setMenu("none");
+
+    if (textRef.current) {
+      textRef.current.style.height = "auto";
     }
   }
+
+  /* ==================================================
+     NEW CHAT
+  ================================================== */
 
   function startNewChat() {
-    if (loading) return;
+    if (disabled || lock.current) return;
 
-    setMessages([initialMessage]);
-    setInput("");
+    const fresh = newThread();
 
-    if (inputRef.current) {
-      inputRef.current.style.height = "auto";
+    setThreads((previous) =>
+      [
+        fresh,
+        ...previous.filter((t) => t.messages.length),
+      ].slice(0, 8)
+    );
+
+    setCurrentId(fresh.id);
+
+    nearBottom.current = true;
+
+    resetComposer();
+
+    setOpts({
+      ...DEFAULT_OPTIONS,
+    });
+  }
+
+  /* ==================================================
+     SELECT CHAT HISTORY
+  ================================================== */
+
+  function selectThread(t: Thread) {
+    if (disabled) return;
+
+    setCurrentId(t.id);
+
+    nearBottom.current = true;
+
+    resetComposer();
+
+    setOpts({
+      ...DEFAULT_OPTIONS,
+    });
+  }
+
+  /* ==================================================
+     DELETE CHAT
+  ================================================== */
+
+  function deleteThread(t: Thread) {
+    if (disabled) return;
+
+    const next = threads.filter(
+      (x) => x.id !== t.id
+    );
+
+    if (!next.length) {
+      next.push(newThread());
     }
 
-    inputRef.current?.focus();
+    setThreads(next);
+
+    if (t.id === thread?.id) {
+      setCurrentId(next[0].id);
+
+      resetComposer();
+    }
   }
 
-  function toggleChat() {
-    setShowHint(false);
-    setIsOpen((previous) => !previous);
+  /* ==================================================
+     REMOVE ACTIVE ATTACHMENT
+  ================================================== */
+
+  function detach() {
+    setAttachment(null);
+
+    if (thread) {
+      changeThread(thread.id, (t) => ({
+        ...t,
+
+        activeAttachment: null,
+      }));
+    }
   }
+
+  /* ==================================================
+     IMAGE AND DOCUMENT UPLOAD
+  ================================================== */
+
+  async function handleFile(file?: File) {
+    if (!file || disabled || lock.current) {
+      return;
+    }
+
+    lock.current = true;
+
+    setWorking("Membaca lampiran...");
+
+    setError("");
+
+    setMenu("none");
+
+    try {
+      const result = await extractAttachment(file);
+
+      setAttachment(result);
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : "File tidak bisa dibaca."
+      );
+    } finally {
+      lock.current = false;
+
+      setWorking("");
+
+      if (pickerRef.current) {
+        pickerRef.current.value = "";
+      }
+    }
+  }
+
+  /* ==================================================
+     PASTE IMAGE CTRL + V
+  ================================================== */
+
+  function onPaste(
+    e: ClipboardEvent<HTMLTextAreaElement>
+  ) {
+    const file = Array.from(
+      e.clipboardData.files
+    ).find((f) => f.type.startsWith("image/"));
+
+    if (file) {
+      e.preventDefault();
+
+      void handleFile(file);
+    }
+  }
+
+  /* ==================================================
+     SEND MESSAGE
+  ================================================== */
+
+  async function send(
+    question = draft,
+
+    custom?: {
+      messages: Message[];
+
+      attachment: Attachment | null;
+
+      options: ChatOptions;
+    }
+  ) {
+    if (!thread || disabled || lock.current) {
+      return;
+    }
+
+    const selected = custom
+      ? custom.attachment
+      : active;
+
+    const text =
+      question.trim() ||
+      (selected?.kind === "image"
+        ? "Jelaskan isi gambar ini."
+        : selected?.kind === "document"
+          ? "Rangkum dokumen ini."
+          : "");
+
+    if (!text || text.length > LIMITS.message) {
+      return;
+    }
+
+    const settings = custom?.options || opts;
+
+    if (
+      settings.tool === "python" &&
+      selected?.kind === "image"
+    ) {
+      setError(
+        "Lepaskan konteks gambar sebelum memakai Code Interpreter."
+      );
+
+      return;
+    }
+
+    const tId = thread.id;
+
+    let base = custom?.messages || messages;
+
+    /* EDIT AND RESEND */
+
+    if (editId && !custom) {
+      const index = base.findIndex(
+        (m) => m.id === editId
+      );
+
+      if (index >= 0) {
+        base = base.slice(0, index);
+      }
+    }
+
+    const user: Message = {
+      id: id(),
+
+      role: "user",
+
+      content: text,
+
+      attachment: selected || undefined,
+
+      options: settings,
+    };
+
+    const bot: Message = {
+      id: id(),
+
+      role: "assistant",
+
+      content: "",
+    };
+
+    lock.current = true;
+
+    setBusy(true);
+
+    resetComposer();
+
+    nearBottom.current = true;
+
+    const next = [...base, user, bot].slice(-30);
+
+    changeThread(tId, (t) => ({
+      ...t,
+
+      title: base.length
+        ? t.title
+        : text.slice(0, 48),
+
+      updated: Date.now(),
+
+      messages: next,
+
+      activeAttachment: selected,
+    }));
+
+    const controller = new AbortController();
+
+    requestRef.current = controller;
+
+    let gotDone = false;
+
+    let receivedText = "";
+
+    let streamError = "";
+
+    const updateBot = (
+      fn: (m: Message) => Message
+    ) =>
+      changeThread(tId, (t) => ({
+        ...t,
+
+        messages: t.messages.map((m) =>
+          m.id === bot.id ? fn(m) : m
+        ),
+      }));
+
+    try {
+      const response = await fetch(
+        basePath + "/api/chat",
+        {
+          method: "POST",
+
+          headers: {
+            "Content-Type": "application/json",
+          },
+
+          signal: controller.signal,
+
+          body: JSON.stringify({
+            message: text,
+
+            image:
+              selected?.kind === "image"
+                ? selected.dataUrl
+                : null,
+
+            document:
+              selected?.kind === "document"
+                ? {
+                    name: selected.name,
+
+                    text: selected.text,
+                  }
+                : null,
+
+            history: base
+              .filter(
+                (m) =>
+                  m.content &&
+                  m.status !== "error" &&
+                  m.status !== "stopped"
+              )
+              .slice(-LIMITS.historyMessages)
+              .map((m) => ({
+                role: m.role,
+
+                content: m.content.slice(0, 1400),
+              })),
+
+            ...settings,
+
+            stream: true,
+          }),
+        }
+      );
+
+      /* RESPONSE ERROR */
+
+      if (!response.ok) {
+        const data = await response
+          .json()
+          .catch(() => ({}));
+
+        throw new Error(
+          data.error ||
+            "Server tidak dapat dihubungi."
+        );
+      }
+
+      if (!response.body) {
+        throw new Error("Respons kosong.");
+      }
+
+      /* NORMAL JSON RESPONSE */
+
+      if (
+        !response.headers
+          .get("content-type")
+          ?.includes("application/x-ndjson")
+      ) {
+        const result = await response.json();
+
+        if (
+          typeof result.answer !== "string" ||
+          !result.answer.trim()
+        ) {
+          throw new Error("Respons tidak valid.");
+        }
+
+        updateBot((m) => ({
+          ...m,
+
+          content: result.answer,
+
+          sources: result.sources,
+
+          mode: result.mode,
+
+          status: "complete",
+        }));
+
+        gotDone = true;
+      } else {
+        /* REAL-TIME STREAMING RESPONSE */
+
+        const reader = response.body.getReader();
+
+        const decoder = new TextDecoder();
+
+        let pending = "";
+
+        const handle = (line: string) => {
+          if (!line.trim()) return;
+
+          const event = JSON.parse(
+            line
+          ) as ChatEvent;
+
+          if (event.type === "meta") {
+            updateBot((m) => ({
+              ...m,
+
+              mode: event.mode,
+
+              sources: event.sources,
+            }));
+          }
+
+          if (event.type === "delta") {
+            receivedText += event.text;
+
+            updateBot((m) => ({
+              ...m,
+
+              content: m.content + event.text,
+            }));
+          }
+
+          if (event.type === "done") {
+            gotDone = true;
+          }
+
+          if (event.type === "error") {
+            streamError = event.message;
+          }
+        };
+
+        try {
+          while (true) {
+            const { done, value } =
+              await reader.read();
+
+            if (done) {
+              pending += decoder.decode();
+
+              if (pending.trim()) {
+                handle(pending);
+              }
+
+              break;
+            }
+
+            pending += decoder.decode(value, {
+              stream: true,
+            });
+
+            const lines = pending.split("\n");
+
+            pending = lines.pop() || "";
+
+            lines.forEach(handle);
+          }
+        } finally {
+          reader.releaseLock();
+        }
+
+        if (streamError) {
+          throw new Error(streamError);
+        }
+
+        if (!gotDone) {
+          throw new Error(
+            "Jawaban terputus sebelum selesai."
+          );
+        }
+
+        updateBot((m) => ({
+          ...m,
+
+          status: "complete",
+        }));
+      }
+    } catch (e) {
+      const stopped = controller.signal.aborted;
+
+      const msg = stopped
+        ? "Generasi dihentikan."
+        : e instanceof Error
+          ? e.message
+          : "Terjadi kesalahan.";
+
+      updateBot((m) => ({
+        ...m,
+
+        content:
+          receivedText || m.content || msg,
+
+        status: stopped ? "stopped" : "error",
+      }));
+
+      if (!stopped) {
+        setError(msg);
+      }
+    } finally {
+      requestRef.current = null;
+
+      lock.current = false;
+
+      setBusy(false);
+    }
+  }
+
+  /* ==================================================
+     REGENERATE ANSWER
+  ================================================== */
+
+  function regenerate(index: number) {
+    if (disabled) return;
+
+    let userIndex = index - 1;
+
+    while (
+      userIndex >= 0 &&
+      messages[userIndex].role !== "user"
+    ) {
+      userIndex--;
+    }
+
+    const user = messages[userIndex];
+
+    if (!user) return;
+
+    void send(user.content, {
+      messages: messages.slice(0, userIndex),
+
+      attachment: user.attachment || null,
+
+      options: user.options || {
+        ...DEFAULT_OPTIONS,
+      },
+    });
+  }
+
+  /* ==================================================
+     EDIT MESSAGE
+  ================================================== */
+
+  function editMessage(m: Message) {
+    if (disabled) return;
+
+    setEditId(m.id);
+
+    setDraft(m.content);
+
+    setAttachment(m.attachment || null);
+
+    if (thread) {
+      changeThread(thread.id, (t) => ({
+        ...t,
+
+        activeAttachment: null,
+      }));
+    }
+
+    setOpts(
+      m.options || {
+        ...DEFAULT_OPTIONS,
+      }
+    );
+
+    textRef.current?.focus();
+
+    setError("");
+  }
+
+  /* ==================================================
+     ENTER TO SEND
+  ================================================== */
+
+  function onKeyDown(
+    e: KeyboardEvent<HTMLTextAreaElement>
+  ) {
+    if (
+      e.key === "Enter" &&
+      !e.shiftKey &&
+      !e.nativeEvent.isComposing
+    ) {
+      e.preventDefault();
+
+      void send();
+    }
+  }
+
+  /* ==================================================
+     GROQ WHISPER TRANSCRIPTION
+  ================================================== */
+
+  async function transcribe(file: File) {
+    if (file.size > LIMITS.audio) {
+      setError("Audio maksimal 4 MB.");
+
+      return;
+    }
+
+    setWorking("Mengubah suara ke teks...");
+
+    setError("");
+
+    try {
+      const form = new FormData();
+
+      form.append("file", file, file.name);
+
+      const response = await fetch(
+        basePath + "/api/transcribe",
+        {
+          method: "POST",
+
+          body: form,
+        }
+      );
+
+      const data = await response.json();
+
+      if (
+        !response.ok ||
+        typeof data.text !== "string"
+      ) {
+        throw new Error(
+          data.error || "Transkripsi gagal."
+        );
+      }
+
+      setDraft((old) =>
+        (old ? old + " " + data.text : data.text)
+          .slice(0, LIMITS.message)
+      );
+
+      if (data.text.length > LIMITS.message) {
+        setError(
+          "Transkrip dipotong hingga 2.000 karakter."
+        );
+      }
+
+      textRef.current?.focus();
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : "Transkripsi gagal."
+      );
+    } finally {
+      setWorking("");
+
+      lock.current = false;
+    }
+  }
+
+  /* ==================================================
+     AUDIO FILE UPLOAD
+  ================================================== */
+
+  async function audioUpload(file?: File) {
+    if (!file || disabled || lock.current) {
+      return;
+    }
+
+    lock.current = true;
+
+    setMenu("none");
+
+    try {
+      await transcribe(file);
+    } finally {
+      lock.current = false;
+
+      if (audioRef.current) {
+        audioRef.current.value = "";
+      }
+    }
+  }
+
+  /* ==================================================
+     STOP RECORDING
+  ================================================== */
+
+  function stopRecording(cancel = false) {
+    cancelVoiceRef.current = cancel;
+
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+
+      timerRef.current = null;
+    }
+
+    if (
+      recorderRef.current?.state === "recording"
+    ) {
+      recorderRef.current.stop();
+    }
+
+    micRef.current
+      ?.getTracks()
+      .forEach((t) => t.stop());
+
+    setRecording(false);
+  }
+
+  /* ==================================================
+     MICROPHONE RECORDING
+  ================================================== */
+
+  async function toggleRecord() {
+    if (recording) {
+      stopRecording();
+
+      return;
+    }
+
+    if (disabled || lock.current) return;
+
+    if (
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === "undefined"
+    ) {
+      setError(
+        "Mikrofon memerlukan HTTPS/localhost dan browser yang mendukungnya."
+      );
+
+      return;
+    }
+
+    lock.current = true;
+
+    setWorking("Meminta akses mikrofon...");
+
+    setError("");
+
+    try {
+      cancelVoiceRef.current = false;
+
+      const media =
+        await navigator.mediaDevices.getUserMedia({
+          audio: true,
+        });
+
+      micRef.current = media;
+
+      if (cancelVoiceRef.current) {
+        media
+          .getTracks()
+          .forEach((track) => track.stop());
+
+        lock.current = false;
+
+        setWorking("");
+
+        return;
+      }
+
+      const mime = [
+        "audio/webm;codecs=opus",
+        "audio/mp4",
+        "audio/ogg;codecs=opus",
+      ].find((m) =>
+        MediaRecorder.isTypeSupported(m)
+      );
+
+      const recorder = new MediaRecorder(
+        media,
+
+        mime
+          ? {
+              mimeType: mime,
+            }
+          : undefined
+      );
+
+      recorderRef.current = recorder;
+
+      const chunks: Blob[] = [];
+
+      recorder.ondataavailable = (e) => {
+        if (e.data.size) {
+          chunks.push(e.data);
+        }
+      };
+
+      recorder.onerror = () => {
+        cancelVoiceRef.current = true;
+
+        stopRecording(true);
+
+        lock.current = false;
+
+        setWorking("");
+
+        setError("Perekaman gagal.");
+      };
+
+      recorder.onstop = () => {
+        media
+          .getTracks()
+          .forEach((track) => track.stop());
+
+        micRef.current = null;
+
+        recorderRef.current = null;
+
+        setRecording(false);
+
+        if (timerRef.current) {
+          clearTimeout(timerRef.current);
+
+          timerRef.current = null;
+        }
+
+        if (cancelVoiceRef.current) {
+          lock.current = false;
+
+          setWorking("");
+
+          return;
+        }
+
+        const type =
+          recorder.mimeType || "audio/webm";
+
+        const extension = type.includes("mp4")
+          ? "mp4"
+          : type.includes("ogg")
+            ? "ogg"
+            : "webm";
+
+        const file = new File(
+          chunks,
+
+          "nexa-voice." + extension,
+
+          { type }
+        );
+
+        if (
+          !file.size ||
+          file.size > LIMITS.audio
+        ) {
+          lock.current = false;
+
+          setWorking("");
+
+          setError(
+            "Rekaman kosong atau melebihi 4 MB."
+          );
+
+          return;
+        }
+
+        void transcribe(file);
+      };
+
+      recorder.start();
+
+      setRecording(true);
+
+      setWorking("");
+
+      // Maksimal 60 detik per rekaman.
+
+      timerRef.current = setTimeout(
+        () => stopRecording(),
+        60000
+      );
+    } catch {
+      micRef.current
+        ?.getTracks()
+        .forEach((t) => t.stop());
+
+      lock.current = false;
+
+      setWorking("");
+
+      setError(
+        "Tidak dapat mengakses mikrofon. Periksa izin browser."
+      );
+    }
+  }
+
+  /* ==================================================
+     CLOSE CHAT
+  ================================================== */
+
+  function closeChat() {
+    setOpen(false);
+
+    setMenu("none");
+
+    setHint(false);
+
+    cancelVoiceRef.current = true;
+
+    if (recording) {
+      stopRecording(true);
+    }
+
+    if (
+      typeof speechSynthesis !== "undefined"
+    ) {
+      speechSynthesis.cancel();
+
+      setSpeaking("");
+    }
+  }
+
+  /* ==================================================
+     COPY ANSWER
+  ================================================== */
+
+  async function copy(m: Message) {
+    try {
+      await navigator.clipboard.writeText(
+        m.content
+      );
+
+      setCopied(m.id);
+
+      setTimeout(() => {
+        setCopied((x) =>
+          x === m.id ? "" : x
+        );
+      }, 1500);
+    } catch {
+      setError(
+        "Clipboard tidak tersedia. Salin teks secara manual."
+      );
+    }
+  }
+
+  /* ==================================================
+     READ ALOUD
+  ================================================== */
+
+  function readAloud(m: Message) {
+    if (
+      typeof speechSynthesis === "undefined"
+    ) {
+      setError(
+        "Browser tidak mendukung pembacaan suara."
+      );
+
+      return;
+    }
+
+    speechSynthesis.cancel();
+
+    if (speaking === m.id) {
+      setSpeaking("");
+
+      return;
+    }
+
+    const clean = m.content
+      .replace(/```[\s\S]*?```/g, " ")
+      .replace(/[#*_]/g, "")
+      .slice(0, 6000);
+
+    const utterance =
+      new SpeechSynthesisUtterance(clean);
+
+    utterance.lang = "id-ID";
+
+    const voice = speechSynthesis
+      .getVoices()
+      .find((v) =>
+        v.lang.toLowerCase().startsWith("id")
+      );
+
+    if (voice) {
+      utterance.voice = voice;
+    }
+
+    utterance.onend = utterance.onerror = () => {
+      setSpeaking((old) =>
+        old === m.id ? "" : old
+      );
+    };
+
+    setSpeaking(m.id);
+
+    speechSynthesis.speak(utterance);
+  }
+
+  /* ==================================================
+     FEEDBACK
+  ================================================== */
+
+  function feedback(
+    m: Message,
+
+    value: "up" | "down"
+  ) {
+    if (thread) {
+      changeThread(thread.id, (t) => ({
+        ...t,
+
+        messages: t.messages.map((x) =>
+          x.id === m.id
+            ? {
+                ...x,
+
+                feedback:
+                  x.feedback === value
+                    ? undefined
+                    : value,
+              }
+            : x
+        ),
+      }));
+    }
+  }
+
+  /* ==================================================
+     EXPORT CHAT
+  ================================================== */
+
+  async function exportChat(
+    format: "txt" | "pdf" | "docx"
+  ) {
+    if (!thread) return;
+
+    const text = messages
+      .map(
+        (m) =>
+          (m.role === "user"
+            ? "Anda"
+            : "Tanya Si Aziz") +
+          ":\n" +
+          m.content +
+          (m.attachment
+            ? "\n[Lampiran: " +
+              m.attachment.name +
+              "]"
+            : "")
+      )
+      .join("\n\n");
+
+    try {
+      await downloadArtifact({
+        name: "nexa-chat",
+
+        title: thread.title,
+
+        format,
+
+        text: text || "Belum ada percakapan.",
+      });
+    } catch {
+      setError("Gagal menyiapkan ekspor.");
+    }
+
+    setMenu("none");
+  }
+
+  /* ==================================================
+     CLEAR ALL CHAT HISTORY
+  ================================================== */
+
+  function clearHistory() {
+    if (
+      disabled ||
+      !window.confirm(
+        "Hapus semua riwayat percakapan Tanya Si Aziz?"
+      )
+    ) {
+      return;
+    }
+
+    const fresh = newThread();
+
+    setThreads([fresh]);
+
+    setCurrentId(fresh.id);
+
+    resetComposer();
+
+    void writeState(null).catch(() => {
+      setError(
+        "Gagal menghapus penyimpanan lokal."
+      );
+    });
+  }
+
+  /* ==================================================
+     MENU MANAGEMENT
+  ================================================== */
+
+  function toggleMenu(m: typeof menu) {
+    setMenu((old) =>
+      old === m ? "none" : m
+    );
+  }
+
+  const selectedTool = TOOLS.find(
+    (t) => t.id === opts.tool
+  )!;
+
+  const ModeIcon = toolIcons[opts.tool];
+
+  /* ==================================================
+     MAIN USER INTERFACE
+  ================================================== */
 
   return (
-    <div className="nexa-widget">
-
-      {/* CHAT WINDOW */}
-
-      {isOpen && (
+    <div
+      className="nexa-widget nexa-pro-root"
+      data-theme={theme}
+    >
+      {open && (
         <section
-          className="nexa-window"
+          className="nexa-window nexa-pro-window"
           aria-label="Tanya Si Aziz"
-          aria-live="polite"
         >
+          {/* =====================================
+              CHAT HEADER
+          ====================================== */}
 
-          {/* HEADER */}
+          <header className="nexa-header nexa-pro-header">
 
-          <header className="nexa-header">
             <div className="nexa-brand">
 
               <div className="nexa-logo">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-2 2v-6.5A7.5 7.5 0 1 1 20 11.5Z"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M8 11h8M8 14h5"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                  />
-                </svg>
+
+                <MessageCircle size={22} />
+
+                <Sparkles
+                  className="nexa-logo-sparkle"
+                  size={11}
+                />
+
               </div>
 
               <div className="nexa-brand-info">
+
                 <strong>Tanya Si Aziz</strong>
-                <span>Ruang ngobrol dengan Aziz</span>
+
+                <span>
+                  <i />
+                  Asisten portofolio
+                </span>
+
               </div>
 
             </div>
 
             <div className="nexa-header-actions">
 
-              <button
-                type="button"
-                className="nexa-icon-button"
-                onClick={startNewChat}
-                disabled={loading}
-                title="Percakapan baru"
-                aria-label="Percakapan baru"
-              >
-                <svg viewBox="0 0 24 24" fill="none">
-                  <path
-                    d="M12 5v14M5 12h14"
-                    stroke="currentColor"
-                    strokeWidth="1.7"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </button>
+              {/* HISTORY */}
 
               <button
                 type="button"
                 className="nexa-icon-button"
-                onClick={() => setIsOpen(false)}
-                aria-label="Tutup chatbot"
-                title="Tutup"
+                title="Riwayat chat"
+                aria-label="Riwayat chat"
+                onClick={() =>
+                  toggleMenu("history")
+                }
               >
-                <svg viewBox="0 0 24 24" fill="none">
-                  <path
-                    d="m6 6 12 12M18 6 6 18"
-                    stroke="currentColor"
-                    strokeWidth="1.7"
-                    strokeLinecap="round"
-                  />
-                </svg>
+                <History size={18} />
+              </button>
+
+              {/* NEW CHAT */}
+
+              <button
+                type="button"
+                className="nexa-icon-button"
+                title="New chat"
+                aria-label="Percakapan baru"
+                disabled={disabled}
+                onClick={startNewChat}
+              >
+                <Plus size={19} />
+              </button>
+
+              {/* SETTINGS */}
+
+              <button
+                type="button"
+                className="nexa-icon-button"
+                title="Pengaturan"
+                aria-label="Pengaturan"
+                onClick={() =>
+                  toggleMenu("settings")
+                }
+              >
+                <Settings2 size={18} />
+              </button>
+
+              {/* CLOSE */}
+
+              <button
+                type="button"
+                className="nexa-icon-button"
+                title="Tutup"
+                aria-label="Tutup chatbot"
+                onClick={closeChat}
+              >
+                <X size={19} />
               </button>
 
             </div>
+
           </header>
 
-          {/* MESSAGES */}
+{/* =====================================
+    CHAT HISTORY PANEL
+====================================== */}
 
-          <main className="nexa-messages">
+{menu === "history" && (
+  <aside className="nexa-top-panel nexa-history-panel">
 
-            <div className="nexa-date-label">
-              <span>CONVERSATION</span>
-            </div>
+    <div className="nexa-panel-title">
+      <strong>Riwayat percakapan</strong>
 
-            {messages.map((message, index) => (
-              <article
-                key={`${index}-${message.role}`}
-                className={`nexa-message-row ${message.role}`}
-              >
+      <button
+        type="button"
+        className="nexa-icon-button"
+        onClick={() => setMenu("none")}
+        aria-label="Tutup riwayat"
+      >
+        <X size={16} />
+      </button>
+    </div>
 
-                {message.role === "assistant" && (
-                  <div className="nexa-avatar">AZ</div>
-                )}
+    <p className="nexa-muted">
+      Tersimpan di browser ini. Gambar dan teks
+      dokumen asli tidak disimpan setelah reload.
+    </p>
 
-                <div className="nexa-message-content">
+    {threads.map((t) => (
+      <div
+        key={t.id}
+        className="nexa-history-row"
+        data-active={t.id === thread?.id}
+      >
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => selectThread(t)}
+        >
+          <MessageCircle size={15} />
+          <span>{t.title}</span>
+        </button>
 
-                  <div className="nexa-message-name">
-                    {message.role === "assistant"
-                      ? "TANYA SI AZIZ"
-                      : "YOU"}
-                  </div>
+        <button
+          type="button"
+          className="nexa-icon-button"
+          disabled={disabled}
+          title="Hapus chat"
+          aria-label={"Hapus " + t.title}
+          onClick={() => deleteThread(t)}
+        >
+          <Trash2 size={15} />
+        </button>
+      </div>
+    ))}
+  </aside>
+)}
 
-                  <div className="nexa-bubble">
-                    {message.role === "assistant" ? (
-                      <div className="nexa-markdown">
-                        <ReactMarkdown>
-                          {message.content}
-                        </ReactMarkdown>
-                      </div>
-                    ) : (
-                      <p>{message.content}</p>
-                    )}
-                  </div>
+{/* =====================================
+    SETTINGS PANEL
+====================================== */}
 
-                  {/* SOURCES */}
+<aside
+  className="nexa-top-panel nexa-settings-panel"
+  data-open={menu === "settings"}
+  aria-hidden={menu !== "settings"}
+  inert={menu !== "settings"}
+>
+  {/* HEADER */}
 
-                  {message.sources &&
-                    message.sources.length > 0 && (
-                      <div className="nexa-sources">
+  <div className="nexa-panel-title">
+    <strong>Pengaturan</strong>
 
-                        <span className="nexa-source-label">
-                          <svg viewBox="0 0 24 24" fill="none">
-                            <path
-                              d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.72M14 11a5 5 0 0 0-7.07 0l-3 3A5 5 0 0 0 11 21.07l1.72-1.72"
-                              stroke="currentColor"
-                              strokeWidth="1.6"
-                              strokeLinecap="round"
-                            />
-                          </svg>
-                          SOURCES
-                        </span>
+    <button
+      type="button"
+      className="nexa-icon-button"
+      onClick={() => setMenu("none")}
+      aria-label="Tutup pengaturan"
+    >
+      <X size={17} />
+    </button>
+  </div>
 
-                        {message.sources.map((source) => (
-                          <a
-                            key={source.url}
-                            href={source.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="nexa-source-link"
-                          >
-                            {source.title}
-                            <span>↗</span>
-                          </a>
-                        ))}
+  {/* HISTORY SETTINGS */}
 
-                      </div>
-                    )}
+  <div className="nexa-settings-section">
+
+    <label className="nexa-setting">
+      <span>Simpan riwayat pada perangkat</span>
+
+      <input
+        type="checkbox"
+        checked={historyEnabled}
+        onChange={(e) =>
+          setHistoryEnabled(e.target.checked)
+        }
+      />
+    </label>
+
+    <p className="nexa-muted">
+      Riwayat percakapan disimpan secara lokal
+      agar konteks chat tetap tersedia.
+    </p>
+
+  </div>
+
+  {/* EXPORT */}
+
+  <div className="nexa-settings-section">
+
+    <div className="nexa-section-heading">
+      Ekspor percakapan
+    </div>
+
+    <div className="nexa-setting-actions">
+      {(["txt", "pdf", "docx"] as const).map((f) => (
+        <button
+          key={f}
+          type="button"
+          className="nexa-small-btn"
+          onClick={() => void exportChat(f)}
+        >
+          <Download size={15} />
+          {f.toUpperCase()}
+        </button>
+      ))}
+    </div>
+
+  </div>
+
+  {/* DELETE HISTORY */}
+
+  <div className="nexa-settings-section">
+
+    <button
+      type="button"
+      className="nexa-small-btn nexa-danger"
+      disabled={disabled}
+      onClick={clearHistory}
+    >
+      <Trash2 size={15} />
+      Hapus semua riwayat
+    </button>
+
+  </div>
+
+  {/* ABOUT */}
+
+  <div className="nexa-about">
+
+    <div className="nexa-about-heading">
+      Tentang aplikasi
+    </div>
+
+    <div className="nexa-about-card">
+
+      <div className="nexa-about-header">
+
+        <div className="nexa-about-logo">
+          <MessageCircle size={21} strokeWidth={1.8} />
+          <Sparkles size={11} />
+        </div>
+
+        <div className="nexa-about-info">
+          <strong>Tanya Si Aziz</strong>
+          <span>Asisten virtual Abdul Aziz</span>
+        </div>
+
+        <span className="nexa-version">
+          v2.0.0
+        </span>
+
+      </div>
+
+      <p>
+        Teman digital untuk berdiskusi,
+        mencari informasi, menganalisis
+        dokumen, dan membantu berbagai
+        kebutuhan secara praktis.
+      </p>
+
+      <div className="nexa-about-footer">
+        <span>Powered by Nexa AI</span>
+        <span>© 2026</span>
+      </div>
+
+    </div>
+
+  </div>
+
+</aside>
+
+{/* =====================================
+    MESSAGE AREA
+====================================== */}
+
+<main
+  className="nexa-messages nexa-pro-messages"
+  ref={messageArea}
+  onScroll={(e) => {
+    const el = e.currentTarget;
+
+    nearBottom.current =
+      el.scrollHeight -
+        el.scrollTop -
+        el.clientHeight <
+      100;
+  }}
+  aria-busy={busy}
+  onClick={() => {
+    if (
+      menu === "attach" ||
+      menu === "tools"
+    ) {
+      setMenu("none");
+    }
+  }}
+>
+
+
+
+            {/* WELCOME SCREEN */}
+
+            {!messages.length && (
+              <div className="nexa-welcome">
+
+                <div className="nexa-welcome-icon">
+
+                  <Sparkles size={29} />
 
                 </div>
-              </article>
-            ))}
 
-            {/* LOADING */}
+                <h2>
+                  Ada yang bisa gue bantu?
+                </h2>
 
-            {loading && (
-              <div className="nexa-message-row assistant">
-
-                <div className="nexa-avatar">AZ</div>
-
-                <div className="nexa-message-content">
-
-                  <div className="nexa-message-name">
-                    TANYA SI AZIZ
-                  </div>
-
-                  <div
-                    className="nexa-bubble nexa-loading"
-                    aria-label="Sedang memproses jawaban"
-                  >
-                    <span />
-                    <span />
-                    <span />
-                  </div>
-
-                </div>
-              </div>
-            )}
-
-            {/* SUGGESTIONS */}
-
-            {messages.length === 1 && !loading && (
-              <div className="nexa-suggestions">
-
-                <span className="nexa-suggestions-label">
-                  YOU CAN ASK
-                </span>
+                <NexaArtifacts
+                  answer={initial}
+                  complete
+                />
 
                 <div className="nexa-suggestion-list">
 
-                  {suggestions.map((suggestion) => (
+                  {suggestions.map((s) => (
                     <button
                       type="button"
-                      key={suggestion}
-                      disabled={loading}
-                      onClick={() => {
-                        void sendMessage(undefined, suggestion);
-                      }}
+                      key={s}
+                      disabled={disabled}
+                      onClick={() =>
+                        void send(s)
+                      }
                     >
-                      {suggestion}
-                      <span>↗</span>
+                      {s}
+
+                      <ArrowUpRight size={14} />
+
                     </button>
                   ))}
 
                 </div>
+
               </div>
             )}
 
-            <div ref={messagesEndRef} />
+            {/* CHAT MESSAGES */}
+
+            {messages.map((m, i) => (
+              <article
+                key={m.id}
+                className={
+                  "nexa-message-row " + m.role
+                }
+              >
+
+                {m.role === "assistant" && (
+                  <div className="nexa-avatar">
+                    AZ
+                  </div>
+                )}
+
+                <div className="nexa-message-content">
+
+                  {/* MESSAGE NAME */}
+
+                  <div className="nexa-message-name">
+
+                    {m.role === "assistant"
+                      ? "TANYA SI AZIZ"
+                      : "YOU"}
+
+                    {m.mode === "vision" && (
+                      <span className="nexa-chip">
+
+                        <ImageIcon size={12} />
+
+                        Vision
+
+                      </span>
+                    )}
+
+                    {m.mode === "document" && (
+                      <span className="nexa-chip">
+
+                        <FileText size={12} />
+
+                        Dokumen
+
+                      </span>
+                    )}
+
+                  </div>
+
+                  {/* BUBBLE */}
+
+                  <div className="nexa-bubble">
+
+                    {/* ATTACHED FILE */}
+
+                    {m.attachment && (
+                      <div className="nexa-message-attachment">
+
+                        {m.attachment.kind ===
+                        "image" ? (
+                          <img
+                            src={m.attachment.dataUrl}
+                            alt={m.attachment.name}
+                          />
+                        ) : (
+                          <FileText size={23} />
+                        )}
+
+                        <span>
+                          {m.attachment.name}
+                        </span>
+
+                      </div>
+                    )}
+
+                    {/* AI ANSWER */}
+
+                    {m.role === "assistant" ? (
+                      m.content ? (
+                        <NexaArtifacts
+                          answer={m.content}
+                          complete={
+                            m.status === "complete"
+                          }
+                        />
+                      ) : (
+                        <div
+                          className="nexa-loading"
+                          role="status"
+                          aria-label="AI sedang memproses"
+                        >
+                          <span />
+                          <span />
+                          <span />
+                        </div>
+                      )
+                    ) : (
+                      <p>{m.content}</p>
+                    )}
+
+                    {/* STREAMING CURSOR */}
+
+                    {m.role === "assistant" &&
+                      busy &&
+                      i === messages.length - 1 &&
+                      m.content && (
+                        <span className="nexa-stream-cursor" />
+                      )}
+
+                    {/* ERROR STATUS */}
+
+                    {m.status === "error" && (
+                      <small className="nexa-status-note">
+                        Jawaban belum selesai /
+                        mengalami kendala.
+                      </small>
+                    )}
+
+                    {m.status === "stopped" && (
+                      <small className="nexa-status-note">
+                        Generasi dihentikan.
+                      </small>
+                    )}
+
+                  </div>
+
+                  {/* =================================
+                      WEB SEARCH SOURCES
+                  ================================== */}
+
+                  {!!m.sources?.length && (
+                    <details className="nexa-sources">
+
+                      <summary>
+
+                        <Globe size={13} />
+
+                        {m.sources.length} sumber
+
+                      </summary>
+
+                      {m.sources
+                        .filter((s) =>
+                          /^https?:\/\//i.test(s.url)
+                        )
+                        .map((s) => (
+                          <a
+                            key={s.url}
+                            href={s.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            {s.title}
+
+                            <ArrowUpRight size={13} />
+
+                          </a>
+                        ))}
+
+                    </details>
+                  )}
+
+                  {/* =================================
+                      AI ANSWER ACTIONS
+                  ================================== */}
+
+                  {m.role === "assistant" &&
+                    m.content &&
+                    (!busy ||
+                      i !== messages.length - 1) && (
+                      <div className="nexa-answer-actions">
+
+                        {/* COPY */}
+
+                        <button
+                          type="button"
+                          title={
+                            copied === m.id
+                              ? "Tersalin"
+                              : "Salin jawaban"
+                          }
+                          aria-label="Salin jawaban"
+                          onClick={() =>
+                            void copy(m)
+                          }
+                        >
+                          {copied === m.id ? (
+                            <Check size={15} />
+                          ) : (
+                            <Copy size={15} />
+                          )}
+                        </button>
+
+                        {/* LIKE */}
+
+                        <button
+                          type="button"
+                          title="Jawaban membantu"
+                          aria-label="Suka jawaban"
+                          data-active={
+                            m.feedback === "up"
+                          }
+                          onClick={() =>
+                            feedback(m, "up")
+                          }
+                        >
+                          <ThumbsUp size={15} />
+                        </button>
+
+                        {/* DISLIKE */}
+
+                        <button
+                          type="button"
+                          title="Jawaban kurang membantu"
+                          aria-label="Tidak suka jawaban"
+                          data-active={
+                            m.feedback === "down"
+                          }
+                          onClick={() =>
+                            feedback(m, "down")
+                          }
+                        >
+                          <ThumbsDown size={15} />
+                        </button>
+
+                        {/* READ ALOUD */}
+
+                        <button
+                          type="button"
+                          title={
+                            speaking === m.id
+                              ? "Hentikan suara"
+                              : "Bacakan jawaban"
+                          }
+                          aria-label={
+                            speaking === m.id
+                              ? "Hentikan suara"
+                              : "Bacakan jawaban"
+                          }
+                          onClick={() =>
+                            readAloud(m)
+                          }
+                        >
+                          {speaking === m.id ? (
+                            <VolumeX size={15} />
+                          ) : (
+                            <Volume2 size={15} />
+                          )}
+                        </button>
+
+                        {/* REGENERATE */}
+
+                        <button
+                          type="button"
+                          title="Buat ulang jawaban"
+                          aria-label="Buat ulang jawaban"
+                          disabled={disabled}
+                          onClick={() =>
+                            regenerate(i)
+                          }
+                        >
+                          <RefreshCw size={15} />
+                        </button>
+
+                        {copied === m.id && (
+                          <span role="status">
+                            Tersalin
+                          </span>
+                        )}
+
+                      </div>
+                    )}
+
+                  {/* EDIT USER MESSAGE */}
+
+                  {m.role === "user" && (
+                    <div className="nexa-answer-actions">
+
+                      <button
+                        type="button"
+                        title="Edit dan kirim ulang"
+                        aria-label="Edit pesan"
+                        disabled={disabled}
+                        onClick={() =>
+                          editMessage(m)
+                        }
+                      >
+                        <Pencil size={14} />
+                      </button>
+
+                    </div>
+                  )}
+
+                </div>
+
+              </article>
+            ))}
+
+            <div ref={bottomRef} />
 
           </main>
 
-          {/* INPUT */}
+          {/* =====================================
+              CHAT FOOTER
+          ====================================== */}
 
-          <footer className="nexa-footer">
+          <footer className="nexa-footer nexa-pro-footer">
+
+            {/* ERROR ALERT */}
+
+            {error && (
+              <div
+                className="nexa-error"
+                role="alert"
+              >
+
+                <AlertCircle size={15} />
+
+                <span>{error}</span>
+
+                <button
+                  type="button"
+                  onClick={() => setError("")}
+                  aria-label="Tutup error"
+                >
+                  <X size={15} />
+                </button>
+
+              </div>
+            )}
+
+            {/* EDIT MODE */}
+
+            {editId && (
+              <div className="nexa-context-chip">
+
+                <Pencil size={13} />
+
+                Mengedit pesan · setelahnya
+                akan diganti
+
+                <button
+                  type="button"
+                  onClick={resetComposer}
+                  aria-label="Batalkan edit"
+                >
+                  <X size={14} />
+                </button>
+
+              </div>
+            )}
+
+            {/* ACTIVE ATTACHMENT CONTEXT */}
+
+            {active && !attachment && (
+              <div className="nexa-context-chip">
+
+                {active.kind === "image" ? (
+                  <ImageIcon size={14} />
+                ) : (
+                  <FileText size={14} />
+                )}
+
+                <span>
+                  Konteks aktif: {active.name}
+                </span>
+
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={detach}
+                  aria-label="Lepas konteks"
+                >
+                  <X size={14} />
+                </button>
+
+              </div>
+            )}
+
+            {/* HIDDEN IMAGE/DOCUMENT INPUT */}
+
+            <input
+              type="file"
+              ref={pickerRef}
+              hidden
+              accept="image/jpeg,image/png,image/webp,.pdf,.docx,.txt,.csv,.md"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+
+                e.target.value = "";
+
+                void handleFile(f);
+              }}
+            />
+
+            {/* HIDDEN AUDIO INPUT */}
+
+            <input
+              type="file"
+              ref={audioRef}
+              hidden
+              accept=".mp3,.wav,.m4a,.mp4,.ogg,.webm,.flac,.mpeg,.mpga"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+
+                e.target.value = "";
+
+                void audioUpload(f);
+              }}
+            />
+
+            {/* =====================================
+                CHAT INPUT FORM
+            ====================================== */}
 
             <form
-              className="nexa-input-box"
-              onSubmit={(event) => {
-                void sendMessage(event);
+              className={
+                "nexa-input-box nexa-pro-input" +
+                (dragging ? " is-dragging" : "")
+              }
+              onSubmit={(e: FormEvent) => {
+                e.preventDefault();
+
+                void send();
+              }}
+              onDragOver={(e) => {
+                e.preventDefault();
+
+                if (!disabled) {
+                  setDragging(true);
+                }
+              }}
+              onDragLeave={() =>
+                setDragging(false)
+              }
+              onDrop={(e) => {
+                e.preventDefault();
+
+                setDragging(false);
+
+                void handleFile(
+                  e.dataTransfer.files[0]
+                );
               }}
             >
 
+              {/* ATTACHMENT PREVIEW */}
+
+              {attachment && (
+                <div className="nexa-attachment-preview">
+
+                  {attachment.kind === "image" ? (
+                    <img
+                      src={attachment.dataUrl}
+                      alt="Preview gambar"
+                    />
+                  ) : (
+                    <div className="nexa-doc-icon">
+                      <FileText size={25} />
+                    </div>
+                  )}
+
+                  <div>
+
+                    <strong>
+                      {attachment.name}
+                    </strong>
+
+                    <span>
+                      {formatSize(attachment.size)}
+
+                      {" · "}
+
+                      {attachment.kind ===
+                        "document" &&
+                      attachment.truncated
+                        ? "Sebagian teks diproses"
+                        : "Siap dikirim"}
+                    </span>
+
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    className="nexa-icon-button"
+                    title="Hapus lampiran"
+                    aria-label="Hapus lampiran"
+                    onClick={detach}
+                  >
+                    <X size={16} />
+                  </button>
+
+                </div>
+              )}
+
+              {/* LOADING ATTACHMENT */}
+
+              {working && (
+                <div className="nexa-working">
+
+                  <LoaderCircle
+                    size={14}
+                    className="nexa-spin"
+                  />
+
+                  {working}
+
+                </div>
+              )}
+
+              {/* RECORDING STATUS */}
+
+              {recording && (
+                <div className="nexa-working">
+
+                  <span className="nexa-record-dot" />
+
+                  Merekam suara · maks. 60 detik
+
+                  <button
+                    type="button"
+                    className="nexa-small-btn"
+                    onClick={() =>
+                      stopRecording(true)
+                    }
+                  >
+                    Batal
+                  </button>
+
+                </div>
+              )}
+
+              {/* TEXT INPUT */}
+
               <textarea
-                ref={inputRef}
-                value={input}
-                onChange={(event) => {
-                  setInput(event.target.value);
-
-                  // Tinggi input mengikuti isi pesan.
-                  const element = event.target;
-
-                  element.style.height = "auto";
-
-                  element.style.height = `${Math.min(
-                    element.scrollHeight,
-                    120
-                  )}px`;
-                }}
-                onKeyDown={handleKeyDown}
-                placeholder="Tanyakan sesuatu..."
                 rows={1}
-                maxLength={1000}
-                disabled={loading}
-                aria-label="Ketik pertanyaan"
+                ref={textRef}
+                value={draft}
+                maxLength={LIMITS.message}
+                disabled={busy}
+                onChange={(e) => {
+                  setDraft(e.target.value);
+
+                  e.target.style.height = "auto";
+
+                  e.target.style.height =
+                    Math.min(
+                      e.target.scrollHeight,
+                      110
+                    ) + "px";
+                }}
+                onKeyDown={onKeyDown}
+                onPaste={onPaste}
+                placeholder={
+                  active
+                    ? "Tanya tentang lampiran..."
+                    : toolHints[opts.tool]
+                }
+                aria-label="Ketik pesan"
               />
 
-              <button
-                type="submit"
-                className="nexa-send-button"
-                disabled={loading || !input.trim()}
-                aria-label="Kirim pesan"
-              >
-                <svg viewBox="0 0 24 24" fill="none">
-                  <path
-                    d="M12 19V5m-6 6 6-6 6 6"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </button>
+              {/* ===================================
+                  INPUT TOOLBAR
+              ==================================== */}
+
+              <div className="nexa-composer-toolbar">
+
+                <div className="nexa-composer-left">
+
+                  {/* ATTACHMENT DROPDOWN */}
+
+                  <div className="nexa-dropdown">
+
+                    <button
+                      type="button"
+                      className="nexa-icon-button nexa-attach-button"
+                      aria-label="Tambah lampiran"
+                      title="Tambah lampiran"
+                      disabled={disabled}
+                      onClick={() =>
+                        toggleMenu("attach")
+                      }
+                    >
+                      <Plus size={22} />
+                    </button>
+
+                    {menu === "attach" && (
+                      <div className="nexa-menu">
+
+                        {/* UPLOAD IMAGE */}
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMenu("none");
+
+                            if (pickerRef.current) {
+                              pickerRef.current.accept =
+                                "image/jpeg,image/png,image/webp";
+
+                              pickerRef.current.click();
+                            }
+                          }}
+                        >
+
+                          <ImageIcon size={17} />
+
+                          <div>
+
+                            Upload gambar
+
+                            <small>
+                              JPG, PNG, WEBP
+                            </small>
+
+                          </div>
+
+                        </button>
+
+                        {/* UPLOAD DOCUMENT */}
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMenu("none");
+
+                            if (pickerRef.current) {
+                              pickerRef.current.accept =
+                                ".pdf,.docx,.txt,.csv,.md";
+
+                              pickerRef.current.click();
+                            }
+                          }}
+                        >
+
+                          <FileText size={17} />
+
+                          <div>
+
+                            Upload dokumen
+
+                            <small>
+                              PDF, Word, TXT, CSV
+                            </small>
+
+                          </div>
+
+                        </button>
+
+                        {/* UPLOAD AUDIO */}
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMenu("none");
+
+                            audioRef.current?.click();
+                          }}
+                        >
+
+                          <AudioLines size={17} />
+
+                          <div>
+
+                            Upload audio
+
+                            <small>
+                              Transkripsi suara
+                            </small>
+
+                          </div>
+
+                        </button>
+
+                      </div>
+                    )}
+
+                  </div>
+
+                  {/* =================================
+                      AI TOOLS DROPDOWN
+                  ================================== */}
+
+                  <div className="nexa-dropdown">
+
+                    <button
+                      type="button"
+                      className="nexa-tool-button"
+                      disabled={disabled}
+                      onClick={() =>
+                        toggleMenu("tools")
+                      }
+                      aria-label="Pilih tools"
+                    >
+
+                      <ModeIcon size={16} />
+
+                      <span>
+                        {opts.tool === "chat"
+                          ? "Tools"
+                          : selectedTool.label}
+                      </span>
+
+                      <ChevronDown size={12} />
+
+                    </button>
+
+                    {menu === "tools" && (
+                      <div className="nexa-menu nexa-tool-menu">
+
+                        <div className="nexa-menu-title">
+                          Pilih kemampuan
+                        </div>
+
+                        {TOOLS.map((t) => {
+                          const Icon =
+                            toolIcons[t.id];
+
+                          return (
+                            <button
+                              key={t.id}
+                              type="button"
+                              onClick={() => {
+                                setOpts((o) => ({
+                                  ...o,
+
+                                  tool: t.id,
+                                }));
+
+                                setMenu("none");
+                              }}
+                            >
+
+                              <Icon size={17} />
+
+                              <div>
+
+                                {t.label}
+
+                                <small>
+                                  {t.description}
+                                </small>
+
+                              </div>
+
+                              {opts.tool === t.id && (
+                                <Check size={14} />
+                              )}
+
+                            </button>
+                          );
+                        })}
+
+                        {/* WEB SEARCH */}
+
+                        <div className="nexa-tool-options">
+
+                          <label>
+
+                            <Globe size={16} />
+
+                            Web Search
+
+                            <select
+                              value={opts.search}
+                              onChange={(e) =>
+                                setOpts((o) => ({
+                                  ...o,
+
+                                  search:
+                                    e.target
+                                      .value as ChatOptions["search"],
+                                }))
+                              }
+                            >
+                              <option value="auto">
+                                Auto
+                              </option>
+
+                              <option value="on">
+                                On
+                              </option>
+
+                              <option value="off">
+                                Off
+                              </option>
+                            </select>
+
+                          </label>
+
+                          {/* DEEP THINK */}
+
+                          <label>
+
+                            <Brain size={16} />
+
+                            Deep Think
+
+                            <input
+                              type="checkbox"
+                              checked={opts.deep}
+                              onChange={(e) =>
+                                setOpts((o) => ({
+                                  ...o,
+
+                                  deep: e.target.checked,
+                                }))
+                              }
+                            />
+
+                          </label>
+
+                        </div>
+
+                      </div>
+                    )}
+
+                  </div>
+
+                  {/* ACTIVE DEEP THINK */}
+
+                  {opts.deep && (
+                    <span
+                      className="nexa-mode-icon"
+                      title="Deep Think aktif"
+                    >
+                      <Brain size={15} />
+                    </span>
+                  )}
+
+                  {/* ACTIVE WEB SEARCH */}
+
+                  {opts.search === "on" && (
+                    <span
+                      className="nexa-mode-icon"
+                      title="Web Search aktif"
+                    >
+                      <Globe size={15} />
+                    </span>
+                  )}
+
+                </div>
+
+                {/* =================================
+                    RIGHT SIDE INPUT ACTIONS
+                ================================== */}
+
+                <div className="nexa-composer-right">
+
+                  {/* MICROPHONE BUTTON */}
+
+                  <button
+                    type="button"
+                    className={
+                      "nexa-icon-button" +
+                      (recording
+                        ? " is-recording"
+                        : "")
+                    }
+                    disabled={busy || !!working}
+                    aria-label={
+                      recording
+                        ? "Selesai merekam"
+                        : "Input suara"
+                    }
+                    title={
+                      recording
+                        ? "Selesai merekam"
+                        : "Input suara"
+                    }
+                    onClick={() =>
+                      void toggleRecord()
+                    }
+                  >
+                    {recording ? (
+                      <Square size={18} />
+                    ) : (
+                      <Mic size={19} />
+                    )}
+                  </button>
+
+                  {/* SEND / STOP GENERATING */}
+
+                  {busy ? (
+                    <button
+                      type="button"
+                      className="nexa-send-button"
+                      aria-label="Stop generating"
+                      title="Hentikan jawaban"
+                      onClick={() =>
+                        requestRef.current?.abort()
+                      }
+                    >
+
+                      <Square
+                        size={17}
+                        fill="currentColor"
+                      />
+
+                    </button>
+                  ) : (
+                    <button
+                      type="submit"
+                      className="nexa-send-button"
+                      disabled={
+                        disabled ||
+                        (!draft.trim() && !active)
+                      }
+                      aria-label="Kirim pesan"
+                    >
+
+                      <ArrowUp size={21} />
+
+                    </button>
+                  )}
+
+                </div>
+
+              </div>
 
             </form>
 
+            {/* DISCLAIMER */}
+
             <div className="nexa-disclaimer">
-              <span>✦</span>
-              Powered by AI · Responses may not always be accurate
+              AI bisa salah. Jangan kirim data
+              pribadi atau rahasia.
             </div>
 
           </footer>
@@ -514,88 +2778,66 @@ export default function Chatbot() {
         </section>
       )}
 
-      {/* FLOATING BUTTON */}
+      {/* =========================================
+          FLOATING GREETING
+      ========================================== */}
 
-      <div className="nexa-launcher-wrap">
+      {!open && hint && (
+        <div className="nexa-launcher-hint">
 
-        {/* GREETING POPUP */}
+          <Sparkles size={19} />
 
-        {!isOpen && showHint && (
-          <div className="nexa-launcher-hint">
+          <div>
 
-            <span className="nexa-hint-sparkle">
-              ✦
+            <strong>Yuk, ngobrol!</strong>
+
+            <span>
+              Ada yang ingin ditanyakan?
             </span>
 
-            <div>
-              <strong>Yuk, ngobrol!</strong>
-              <span>Ada yang ingin ditanyakan?</span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowHint(false)}
-              aria-label="Tutup pesan"
-            >
-              ×
-            </button>
-
           </div>
-        )}
 
-        {/* LAUNCHER BUTTON */}
+          <button
+            type="button"
+            aria-label="Tutup ajakan"
+            onClick={() => setHint(false)}
+          >
+            <X size={15} />
+          </button>
 
-        <button
-          type="button"
-          className={`nexa-launcher ${isOpen ? "active" : ""}`}
-          onClick={toggleChat}
-          aria-label={
-            isOpen
-              ? "Tutup Tanya Si Aziz"
-              : "Buka Tanya Si Aziz"
+        </div>
+      )}
+
+      {/* =========================================
+          FLOATING CHAT LAUNCHER
+      ========================================== */}
+
+      <button
+        type="button"
+        className={
+          "nexa-launcher" +
+          (open ? " active" : "")
+        }
+        aria-label={
+          open ? "Tutup Nexa" : "Buka Nexa"
+        }
+        aria-expanded={open}
+        onClick={() => {
+          if (open) {
+            closeChat();
+          } else {
+            setOpen(true);
+
+            setHint(false);
           }
-        >
-
-          {isOpen ? (
-            <svg viewBox="0 0 24 24" fill="none">
-              <path
-                d="m6 6 12 12M18 6 6 18"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-              />
-            </svg>
-          ) : (
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-            >
-              <path
-                d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-2 2v-6.5A7.5 7.5 0 1 1 20 11.5Z"
-                stroke="currentColor"
-                strokeWidth="1.7"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-
-              <path
-                d="M8 11h8M8 14h5"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-              />
-
-              <path
-                d="m18.5 2 .8 1.7 1.7.8-1.7.8-.8 1.7-.8-1.7-1.7-.8 1.7-.8.8-1.7Z"
-                fill="currentColor"
-              />
-            </svg>
-          )}
-
-        </button>
-
-      </div>
+        }}
+      >
+        {open ? (
+          <X size={25} />
+        ) : (
+          <MessageCircle size={25} />
+        )}
+      </button>
 
     </div>
   );
