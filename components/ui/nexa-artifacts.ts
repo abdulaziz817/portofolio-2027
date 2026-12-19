@@ -1272,7 +1272,7 @@ async function generateDOCX(spec: FileSpec): Promise<void> {
       children.push(
         new Paragraph({
           children: inlineRuns(bulletMatch[1]),
-          bullet: { indent: 360 },
+      bullet: { level: 0 },
           spacing: { after: 80 },
         })
       );
