@@ -10,14 +10,28 @@ import { saveBlob } from "./nexa-client";
 
 type Cell = string | number | boolean | null;
 
+export type ChartSeries = {
+  key: string;
+  name: string;
+};
+
+export type ChartDataPoint = {
+  label: string;
+  /**
+   * Nilai seri pertama. Dipertahankan agar grafik format lama
+   * dan komponen yang masih membaca `value` tetap kompatibel.
+   */
+  value: number;
+  [key: string]: string | number;
+};
+
 export type ChartSpec = {
   title: string;
   type: "bar" | "line" | "pie";
   unit: string;
-  data: {
-    label: string;
-    value: number;
-  }[];
+  /** Seri tambahan untuk grafik perbandingan multi-seri. */
+  series?: ChartSeries[];
+  data: ChartDataPoint[];
 };
 
 export type FileSpec = {
@@ -76,131 +90,238 @@ function normalizeText(value: string): string {
     .trim();
 }
 
-function splitTableRow(line: string): string[] {
-  return line
-    .trim()
-    .replace(/^\|/, "")
-    .replace(/\|$/, "")
-    .split(/(?<!\\)\|/)
-    .map((cell) =>
-      cleanInlineMarkdown(cell.replace(/\\\|/g, "|"))
-    );
-}
-
-function isTableSeparator(line: string): boolean {
-  return /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(line);
-}
-
 function isHorizontalRule(line: string): boolean {
   return /^\s*(?:---+|___+|\*\*\*+)\s*$/.test(line);
 }
 
 /* =========================================================
-   VALIDATE CHART DATA
+   VALIDATE CHART AND FILE DATA
 ========================================================= */
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 export function parseChart(raw: unknown): ChartSpec | null {
-  if (!raw || typeof raw !== "object") return null;
+  if (!isRecord(raw)) return null;
 
-  const x = raw as Partial<ChartSpec>;
+  const type = raw.type;
+  const sourceData = raw.data;
 
   if (
-    !["bar", "line", "pie"].includes(String(x.type)) ||
-    !Array.isArray(x.data) ||
-    !x.data.length ||
-    x.data.length > 50
+    (type !== "bar" && type !== "line" && type !== "pie") ||
+    !Array.isArray(sourceData) ||
+    sourceData.length === 0 ||
+    sourceData.length > 50
   ) {
     return null;
   }
 
-  if (
-    !x.data.every(
-      (d) =>
-        d &&
-        typeof d.label === "string" &&
-        typeof d.value === "number" &&
-        Number.isFinite(d.value)
-    )
-  ) {
-    return null;
+  const title =
+    typeof raw.title === "string" && raw.title.trim()
+      ? raw.title.trim().slice(0, 120)
+      : "Grafik";
+  const unit =
+    typeof raw.unit === "string"
+      ? raw.unit.trim().slice(0, 40)
+      : "";
+
+  // Format lama: setiap titik memiliki { label, value }.
+  // Format baru: setiap titik memiliki label dan nilai untuk
+  // setiap key seri, misalnya { label: "2020", btc: 100, gold: 80 }.
+  const rawSeries = raw.series;
+  let series: ChartSeries[] | undefined;
+
+  if (rawSeries !== undefined) {
+    if (
+      !Array.isArray(rawSeries) ||
+      rawSeries.length === 0 ||
+      rawSeries.length > 8
+    ) {
+      return null;
+    }
+
+    const seenKeys = new Set<string>();
+    const parsedSeries: ChartSeries[] = [];
+
+    for (const item of rawSeries) {
+      if (
+        !isRecord(item) ||
+        typeof item.key !== "string" ||
+        !/^[a-zA-Z][a-zA-Z0-9_]{0,39}$/.test(item.key) ||
+        typeof item.name !== "string" ||
+        !item.name.trim() ||
+        item.name.length > 80 ||
+        seenKeys.has(item.key)
+      ) {
+        return null;
+      }
+
+      seenKeys.add(item.key);
+      parsedSeries.push({
+        key: item.key,
+        name: item.name.trim(),
+      });
+    }
+
+    // Pie chart merepresentasikan satu kumpulan bagian, bukan
+    // beberapa seri yang saling dibandingkan.
+    if (type === "pie" && parsedSeries.length !== 1) {
+      return null;
+    }
+
+    series = parsedSeries;
+  }
+
+  const data: ChartDataPoint[] = [];
+
+  for (const item of sourceData) {
+    if (
+      !isRecord(item) ||
+      typeof item.label !== "string" ||
+      !item.label.trim() ||
+      item.label.length > 500
+    ) {
+      return null;
+    }
+
+    if (!series) {
+      if (
+        typeof item.value !== "number" ||
+        !Number.isFinite(item.value)
+      ) {
+        return null;
+      }
+
+      data.push({
+        label: item.label.trim().slice(0, 80),
+        value: item.value,
+      });
+      continue;
+    }
+
+    const point: ChartDataPoint = {
+      label: item.label.trim().slice(0, 80),
+      // Compatibility field for the current single-series renderer.
+      value: 0,
+    };
+
+    for (const currentSeries of series) {
+      const value = item[currentSeries.key];
+
+      if (typeof value !== "number" || !Number.isFinite(value)) {
+        return null;
+      }
+
+      point[currentSeries.key] = value;
+    }
+
+    point.value = item[series[0].key] as number;
+    data.push(point);
   }
 
   if (
-    x.type === "pie" &&
-    (x.data.some((d) => d.value < 0) ||
-      !x.data.some((d) => d.value > 0))
+    type === "pie" &&
+    (data.some((item) => item.value < 0) ||
+      !data.some((item) => item.value > 0))
   ) {
     return null;
   }
 
   return {
-    title: String(x.title || "Grafik").slice(0, 120),
-    type: x.type!,
-    unit: String(x.unit || "").slice(0, 40),
-    data: x.data.map((d) => ({
-      label: d.label.slice(0, 80),
-      value: d.value,
-    })),
+    title,
+    type,
+    unit,
+    ...(series ? { series } : {}),
+    data,
   };
 }
 
-/* =========================================================
-   VALIDATE FILE DATA
-========================================================= */
-
 export function parseFile(raw: unknown): FileSpec | null {
-  if (!raw || typeof raw !== "object") return null;
+  if (!isRecord(raw)) return null;
 
-  const x = raw as Partial<FileSpec>;
-
+  const format = raw.format;
   if (
-    !["pdf", "docx", "txt", "xlsx", "csv"].includes(
-      String(x.format)
-    )
+    format !== "pdf" &&
+    format !== "docx" &&
+    format !== "txt" &&
+    format !== "xlsx" &&
+    format !== "csv"
   ) {
     return null;
   }
 
-  const base = {
-    name: cleanFileName(String(x.name || "nexa-file")),
-    title: String(x.title || "Dokumen Nexa").slice(0, 150),
-    format: x.format!,
+  const base: Pick<FileSpec, "name" | "title" | "format"> = {
+    name: cleanFileName(
+      typeof raw.name === "string" ? raw.name : "nexa-file"
+    ),
+    title:
+      typeof raw.title === "string" && raw.title.trim()
+        ? raw.title.trim().slice(0, 150)
+        : "Dokumen Nexa",
+    format,
   };
 
-  if (x.format === "xlsx" || x.format === "csv") {
+  if (format === "xlsx" || format === "csv") {
     if (
-      !Array.isArray(x.rows) ||
-      !x.rows.length ||
-      x.rows.length > 100 ||
-      !x.rows.every(
-        (row) =>
-          Array.isArray(row) &&
-          row.length > 0 &&
-          row.length <= 12 &&
-          row.every(
-            (v) =>
-              v === null ||
-              typeof v === "boolean" ||
-              (typeof v === "string" && v.length <= 1500) ||
-              (typeof v === "number" && Number.isFinite(v))
-          )
-      )
+      !Array.isArray(raw.rows) ||
+      raw.rows.length === 0 ||
+      raw.rows.length > 100
     ) {
       return null;
     }
 
-    return { ...base, rows: x.rows };
+    let totalCharacters = 0;
+    let totalCells = 0;
+
+    for (const row of raw.rows) {
+      if (!Array.isArray(row) || row.length === 0 || row.length > 12) {
+        return null;
+      }
+
+      totalCells += row.length;
+      if (totalCells > 1200) return null;
+
+      for (const value of row) {
+        if (
+          value !== null &&
+          typeof value !== "boolean" &&
+          typeof value !== "string" &&
+          typeof value !== "number"
+        ) {
+          return null;
+        }
+
+        if (typeof value === "number" && !Number.isFinite(value)) {
+          return null;
+        }
+
+        if (typeof value === "string") {
+          if (value.length > 1500) return null;
+          totalCharacters += value.length;
+          if (totalCharacters > 50000) return null;
+        }
+      }
+    }
+
+    return {
+      ...base,
+      rows: raw.rows as Cell[][],
+    };
   }
 
   if (
-    typeof x.text !== "string" ||
-    !x.text.trim() ||
-    x.text.length > 25000
+    typeof raw.text !== "string" ||
+    !raw.text.trim() ||
+    raw.text.length > 25000
   ) {
     return null;
   }
 
-  return { ...base, text: x.text };
+  return {
+    ...base,
+    text: normalizeText(raw.text),
+  };
 }
 
 /* =========================================================
@@ -229,14 +350,17 @@ export function splitBlocks(answer: string): Block[] {
 
     try {
       if (match[1] === "nexa-preview") {
-        if (match[2].length <= 80000 && /<\w+/.test(match[2])) {
+        if (
+          match[2].length <= 80000 &&
+          /<(?:[a-z][a-z0-9:-]*)(?:\s|\/?>)/i.test(match[2])
+        ) {
           parsed = {
             type: "preview",
             content: match[2],
           };
         }
       } else {
-        const data = JSON.parse(match[2]);
+        const data: unknown = JSON.parse(match[2]);
 
         if (match[1] === "nexa-chart") {
           const chart = parseChart(data);
@@ -256,6 +380,7 @@ export function splitBlocks(answer: string): Block[] {
 
         if (
           match[1] === "nexa-action" &&
+          isRecord(data) &&
           Array.isArray(data.ids)
         ) {
           const ids = Array.from(
@@ -263,7 +388,7 @@ export function splitBlocks(answer: string): Block[] {
               data.ids.filter(
                 (v: unknown) =>
                   typeof v === "string" &&
-                  Object.hasOwn(ACTIONS, v)
+                  Object.prototype.hasOwnProperty.call(ACTIONS, v)
               )
             )
           ) as (keyof typeof ACTIONS)[];
@@ -309,7 +434,7 @@ function csvCell(value: Cell): string {
 
   if (
     typeof value === "string" &&
-    /^[\s]*[=+\-@]/.test(result)
+    /^[\u0000-\u0020\uFEFF]*[=+\-@]/.test(result)
   ) {
     result = "'" + result;
   }
@@ -373,8 +498,6 @@ async function generatePDF(spec: FileSpec): Promise<void> {
   const MARGIN_LEFT = 20;
   const MARGIN_RIGHT = 20;
   const MARGIN_TOP = 20;
-  const MARGIN_BOTTOM = 19;
-
   const CONTENT_WIDTH =
     PAGE_WIDTH - MARGIN_LEFT - MARGIN_RIGHT;
 
@@ -518,14 +641,9 @@ async function generatePDF(spec: FileSpec): Promise<void> {
     pdf.setTextColor(32, 41, 54);
 
     for (const line of lines) {
+      ensureSpace(lineHeight + 2);
       pdf.setCharSpace(0);
-
-      pdf.text(
-        line,
-        MARGIN_LEFT,
-        y
-      );
-
+      pdf.text(line, MARGIN_LEFT, y);
       y += lineHeight;
     }
 
@@ -661,64 +779,40 @@ async function generatePDF(spec: FileSpec): Promise<void> {
 
   function renderQuote(value: string) {
     const text = pdfInline(value);
+    if (!text) return;
+
     const size = 10;
-
-    const lines = measure(
-      text,
-      size,
-      CONTENT_WIDTH - 12
-    );
-
+    const lines = measure(text, size, CONTENT_WIDTH - 12);
     const lineHeight = 5.3;
     const padding = 5;
-
-    const height =
-      lines.length * lineHeight + padding * 2;
-
-    ensureSpace(height + 3);
-
-    pdf.setFillColor(248, 249, 251);
-
-    pdf.roundedRect(
-      MARGIN_LEFT,
-      y,
-      CONTENT_WIDTH,
-      height,
-      2,
-      2,
-      "F"
+    const maxLinesPerPage = Math.max(
+      1,
+      Math.floor((CONTENT_BOTTOM - MARGIN_TOP - padding * 2 - 3) / lineHeight)
     );
 
-    pdf.setFillColor(100, 112, 130);
+    for (let offset = 0; offset < lines.length; offset += maxLinesPerPage) {
+      const pageLines = lines.slice(offset, offset + maxLinesPerPage);
+      const height = pageLines.length * lineHeight + padding * 2;
+      ensureSpace(height + 3);
 
-    pdf.roundedRect(
-      MARGIN_LEFT,
-      y,
-      1.1,
-      height,
-      0.5,
-      0.5,
-      "F"
-    );
+      pdf.setFillColor(248, 249, 251);
+      pdf.roundedRect(MARGIN_LEFT, y, CONTENT_WIDTH, height, 2, 2, "F");
 
-    setFont("italic", size);
-    pdf.setTextColor(75, 82, 94);
+      pdf.setFillColor(100, 112, 130);
+      pdf.roundedRect(MARGIN_LEFT, y, 1.1, height, 0.5, 0.5, "F");
 
-    let textY = y + padding + 3;
+      setFont("italic", size);
+      pdf.setTextColor(75, 82, 94);
 
-    for (const line of lines) {
-      pdf.setCharSpace(0);
+      let textY = y + padding + 3;
+      for (const line of pageLines) {
+        pdf.setCharSpace(0);
+        pdf.text(line, MARGIN_LEFT + 6, textY);
+        textY += lineHeight;
+      }
 
-      pdf.text(
-        line,
-        MARGIN_LEFT + 6,
-        textY
-      );
-
-      textY += lineHeight;
+      y += height + 5;
     }
-
-    y += height + 5;
   }
 
   /* -----------------------------------------
@@ -732,101 +826,73 @@ async function generatePDF(spec: FileSpec): Promise<void> {
       8,
       Math.max(...rows.map((row) => row.length))
     );
-
-    const columnWidth =
-      CONTENT_WIDTH / columnCount;
-
+    const columnWidth = CONTENT_WIDTH / columnCount;
     const paddingX = 3;
     const paddingY = 3;
-
     const fontSize = 8.8;
     const lineHeight = 4.5;
+    const maxLinesPerPage = Math.max(
+      1,
+      Math.floor((CONTENT_BOTTOM - MARGIN_TOP - paddingY * 2) / lineHeight)
+    );
 
     rows.forEach((row, rowIndex) => {
       const cells = Array.from(
         { length: columnCount },
         (_, i) => pdfInline(row[i] || "")
       );
-
       const wrapped = cells.map((cell) => {
-        setFont(
-          rowIndex === 0 ? "bold" : "normal",
-          fontSize
-        );
-
+        setFont(rowIndex === 0 ? "bold" : "normal", fontSize);
         return pdf.splitTextToSize(
           cell,
           columnWidth - paddingX * 2
         ) as string[];
       });
+      const maxLines = Math.max(1, ...wrapped.map((item) => item.length));
 
-      const maxLines = Math.max(
-        1,
-        ...wrapped.map((item) => item.length)
-      );
+      for (let offset = 0; offset < maxLines; offset += maxLinesPerPage) {
+        const segmentLineCount = Math.min(maxLinesPerPage, maxLines - offset);
+        const rowHeight = segmentLineCount * lineHeight + paddingY * 2;
+        ensureSpace(rowHeight);
 
-      const rowHeight =
-        maxLines * lineHeight + paddingY * 2;
+        pdf.setFillColor(
+          rowIndex === 0 ? 243 : 255,
+          rowIndex === 0 ? 245 : 255,
+          rowIndex === 0 ? 248 : 255
+        );
+        pdf.setDrawColor(215, 220, 227);
+        pdf.setLineWidth(0.22);
+        pdf.rect(MARGIN_LEFT, y, CONTENT_WIDTH, rowHeight, "FD");
 
-      ensureSpace(rowHeight);
+        for (let col = 0; col < columnCount; col++) {
+          const x = MARGIN_LEFT + col * columnWidth;
+          if (col > 0) {
+            pdf.line(x, y, x, y + rowHeight);
+          }
 
-      // White cells, with a subtle header background.
-      if (rowIndex === 0) {
-        pdf.setFillColor(243, 245, 248);
-      } else {
-        pdf.setFillColor(255, 255, 255);
-      }
-
-      pdf.setDrawColor(215, 220, 227);
-      pdf.setLineWidth(0.22);
-
-      pdf.rect(
-        MARGIN_LEFT,
-        y,
-        CONTENT_WIDTH,
-        rowHeight,
-        "FD"
-      );
-
-      for (let col = 0; col < columnCount; col++) {
-        const x =
-          MARGIN_LEFT + col * columnWidth;
-
-        if (col > 0) {
-          pdf.line(
-            x,
-            y,
-            x,
-            y + rowHeight
+          setFont(rowIndex === 0 ? "bold" : "normal", fontSize);
+          pdf.setTextColor(
+            rowIndex === 0 ? 38 : 62,
+            rowIndex === 0 ? 48 : 70,
+            rowIndex === 0 ? 60 : 82
           );
-        }
 
-        setFont(
-          rowIndex === 0 ? "bold" : "normal",
-          fontSize
-        );
-
-        pdf.setTextColor(
-          rowIndex === 0 ? 38 : 62,
-          rowIndex === 0 ? 48 : 70,
-          rowIndex === 0 ? 60 : 82
-        );
-
-        wrapped[col].forEach(
-          (line, lineIndex) => {
+          const visibleLines = wrapped[col].slice(
+            offset,
+            offset + segmentLineCount
+          );
+          visibleLines.forEach((line, lineIndex) => {
             pdf.setCharSpace(0);
-
             pdf.text(
               line,
               x + paddingX,
-              y + paddingY + 3.1 +
-                lineIndex * lineHeight
+              y + paddingY + 3.1 + lineIndex * lineHeight
             );
-          }
-        );
-      }
+          });
+        }
 
-      y += rowHeight;
+        y += rowHeight;
+      }
     });
 
     y += 5;
@@ -837,52 +903,48 @@ async function generatePDF(spec: FileSpec): Promise<void> {
   ----------------------------------------- */
 
   function renderCode(value: string) {
-    const lines = value.split("\n");
-
+    const sourceLines = value.split("\n");
     const fontSize = 8;
     const lineHeight = 4.3;
+    const maxLinesPerPage = Math.max(
+      1,
+      Math.floor((CONTENT_BOTTOM - MARGIN_TOP - 5) / lineHeight)
+    );
 
-    for (const rawLine of lines) {
+    for (const rawLine of sourceLines) {
       const line = pdfSafeText(rawLine) || " ";
-
       setFont("normal", fontSize);
-
       const wrapped = pdf.splitTextToSize(
         line,
         CONTENT_WIDTH - 8
       ) as string[];
+      const safeLines = wrapped.length ? wrapped : [" "];
 
-      const height =
-        wrapped.length * lineHeight + 5;
+      for (let offset = 0; offset < safeLines.length; offset += maxLinesPerPage) {
+        const pageLines = safeLines.slice(offset, offset + maxLinesPerPage);
+        const height = pageLines.length * lineHeight + 5;
+        ensureSpace(height);
 
-      ensureSpace(height);
-
-      pdf.setFillColor(247, 248, 250);
-
-      pdf.roundedRect(
-        MARGIN_LEFT,
-        y,
-        CONTENT_WIDTH,
-        height,
-        1.5,
-        1.5,
-        "F"
-      );
-
-      setFont("normal", fontSize);
-      pdf.setTextColor(60, 67, 78);
-
-      wrapped.forEach((item, i) => {
-        pdf.setCharSpace(0);
-
-        pdf.text(
-          item,
-          MARGIN_LEFT + 4,
-          y + 4 + i * lineHeight
+        pdf.setFillColor(247, 248, 250);
+        pdf.roundedRect(
+          MARGIN_LEFT,
+          y,
+          CONTENT_WIDTH,
+          height,
+          1.5,
+          1.5,
+          "F"
         );
-      });
 
-      y += height + 1;
+        setFont("normal", fontSize);
+        pdf.setTextColor(60, 67, 78);
+        pageLines.forEach((item, index) => {
+          pdf.setCharSpace(0);
+          pdf.text(item, MARGIN_LEFT + 4, y + 4 + index * lineHeight);
+        });
+
+        y += height + 1;
+      }
     }
 
     y += 3;
@@ -1218,8 +1280,40 @@ async function generateDOCX(spec: FileSpec): Promise<void> {
       : [new TextRun(cleanInlineMarkdown(value))];
   }
 
+  let inCodeBlock = false;
+  let codeLines: string[] = [];
+
   for (const raw of lines) {
     const line = raw.trim();
+
+    if (line.startsWith("```")) {
+      if (!inCodeBlock) {
+        inCodeBlock = true;
+        codeLines = [];
+      } else {
+        children.push(
+          new Paragraph({
+            children: [
+              new TextRun({
+                text: codeLines.join("\n"),
+                font: "Consolas",
+                size: 18,
+              }),
+            ],
+            indent: { left: 240 },
+            spacing: { before: 80, after: 160 },
+          })
+        );
+        inCodeBlock = false;
+        codeLines = [];
+      }
+      continue;
+    }
+
+    if (inCodeBlock) {
+      codeLines.push(raw);
+      continue;
+    }
 
     if (!line) continue;
 
@@ -1314,8 +1408,6 @@ async function generateDOCX(spec: FileSpec): Promise<void> {
       continue;
     }
 
-    if (line.startsWith("```")) continue;
-
     children.push(
       new Paragraph({
         children: inlineRuns(line),
@@ -1324,6 +1416,22 @@ async function generateDOCX(spec: FileSpec): Promise<void> {
           after: 120,
           line: 300,
         },
+      })
+    );
+  }
+
+  if (inCodeBlock && codeLines.length) {
+    children.push(
+      new Paragraph({
+        children: [
+          new TextRun({
+            text: codeLines.join("\n"),
+            font: "Consolas",
+            size: 18,
+          }),
+        ],
+        indent: { left: 240 },
+        spacing: { before: 80, after: 160 },
       })
     );
   }
@@ -1366,11 +1474,12 @@ async function generateDOCX(spec: FileSpec): Promise<void> {
 ========================================================= */
 
 async function generateTXT(spec: FileSpec): Promise<void> {
+  const title = pdfSafeText(spec.title) || "Dokumen Nexa";
   const content = [
-    spec.title,
-    "=".repeat(Math.min(spec.title.length, 60)),
+    title,
+    "=".repeat(Math.min(title.length, 60)),
     "",
-    spec.text || "",
+    normalizeText(spec.text || ""),
     "",
     "Dibuat menggunakan Tanya Si Aziz | Nexa AI",
   ].join("\n");
@@ -1499,42 +1608,47 @@ async function generateXLSX(spec: FileSpec): Promise<void> {
 export async function downloadArtifact(
   spec: FileSpec
 ): Promise<void> {
-  const filename = cleanFileName(spec.name);
+  const validated = parseFile(spec);
+  if (!validated) {
+    throw new Error("Data file tidak valid atau formatnya tidak didukung.");
+  }
 
-  switch (spec.format) {
+  const filename = cleanFileName(validated.name);
+
+  switch (validated.format) {
     case "pdf":
       await generatePDF({
-        ...spec,
+        ...validated,
         name: filename,
-        text: spec.text || "",
+        text: validated.text || "",
       });
       return;
 
     case "docx":
       await generateDOCX({
-        ...spec,
+        ...validated,
         name: filename,
-        text: spec.text || "",
+        text: validated.text || "",
       });
       return;
 
     case "txt":
       await generateTXT({
-        ...spec,
+        ...validated,
         name: filename,
       });
       return;
 
     case "csv":
       await generateCSV({
-        ...spec,
+        ...validated,
         name: filename,
       });
       return;
 
     case "xlsx":
       await generateXLSX({
-        ...spec,
+        ...validated,
         name: filename,
       });
       return;

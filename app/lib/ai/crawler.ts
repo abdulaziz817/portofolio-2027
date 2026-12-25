@@ -1,8 +1,32 @@
 
 import * as cheerio from "cheerio";
 
+/* ==================================================
+   CONFIGURATION
+================================================== */
+
 const MAX_PAGES = 30;
 const TIMEOUT = 25000;
+const MAX_REDIRECTS = 5;
+const MAX_HTML_BYTES = 2 * 1024 * 1024;
+const MIN_CONTENT_LENGTH = 50;
+
+const USER_AGENT = "TanyaSiAziz-PortfolioBot/1.0";
+
+const REDIRECT_STATUSES = new Set([
+  301,
+  302,
+  303,
+  307,
+  308,
+]);
+
+const IGNORED_EXTENSIONS =
+  /\.(pdf|jpg|jpeg|png|gif|webp|svg|zip|rar|docx?|xlsx?|pptx?|mp4|mp3|ico|woff2?|ttf|eot)$/i;
+
+/* ==================================================
+   TYPES
+================================================== */
 
 export type PortfolioPage = {
   title: string;
@@ -10,19 +34,46 @@ export type PortfolioPage = {
   content: string;
 };
 
+type FetchedPage = {
+  html: string;
+  url: string;
+};
+
+/* ==================================================
+   BASE URL VALIDATION
+================================================== */
+
 function getBaseUrl(): URL {
   const configuredUrl =
     process.env.PORTFOLIO_URL?.trim() ||
     "https://zizzzdul.netlify.app/";
 
-  const base = new URL(configuredUrl);
+  let base: URL;
 
-  if (!["http:", "https:"].includes(base.protocol)) {
-    throw new Error("PORTFOLIO_URL harus menggunakan HTTP atau HTTPS.");
+  try {
+    base = new URL(configuredUrl);
+  } catch {
+    throw new Error(
+      "PORTFOLIO_URL bukan URL yang valid."
+    );
+  }
+
+  if (
+    !["http:", "https:"].includes(base.protocol) ||
+    base.username ||
+    base.password
+  ) {
+    throw new Error(
+      "PORTFOLIO_URL harus menggunakan HTTP atau HTTPS tanpa kredensial."
+    );
   }
 
   return base;
 }
+
+/* ==================================================
+   URL NORMALIZATION
+================================================== */
 
 function normalizeUrl(
   value: string,
@@ -31,25 +82,25 @@ function normalizeUrl(
   try {
     const url = new URL(value, baseUrl);
 
-    if (url.origin !== baseUrl.origin) return null;
-
-    if (!["http:", "https:"].includes(url.protocol)) {
+    if (url.origin !== baseUrl.origin) {
       return null;
     }
 
-    // Abaikan file non-HTML.
     if (
-      /\.(pdf|jpg|jpeg|png|gif|webp|svg|zip|rar|docx?|xlsx?|pptx?|mp4|mp3)$/i.test(
-        url.pathname
-      )
+      !["http:", "https:"].includes(url.protocol) ||
+      url.username ||
+      url.password
     ) {
+      return null;
+    }
+
+    if (IGNORED_EXTENSIONS.test(url.pathname)) {
       return null;
     }
 
     url.hash = "";
     url.search = "";
 
-    // Hilangkan slash terakhir agar URL tidak terduplikasi.
     if (url.pathname !== "/") {
       url.pathname = url.pathname.replace(/\/+$/, "");
     }
@@ -60,172 +111,461 @@ function normalizeUrl(
   }
 }
 
+/* ==================================================
+   HTML RESPONSE READER
+================================================== */
+
+async function readHtmlLimited(
+  response: Response
+): Promise<string> {
+  const contentLength = Number(
+    response.headers.get("content-length")
+  );
+
+  if (
+    Number.isFinite(contentLength) &&
+    contentLength > MAX_HTML_BYTES
+  ) {
+    await response.body?.cancel();
+
+    throw new Error(
+      "Ukuran halaman HTML melebihi batas."
+    );
+  }
+
+  if (!response.body) {
+    throw new Error(
+      "Respons HTML tidak memiliki body."
+    );
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+
+  let totalBytes = 0;
+  let html = "";
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+
+      if (done) break;
+
+      totalBytes += value.byteLength;
+
+      if (totalBytes > MAX_HTML_BYTES) {
+        await reader.cancel();
+
+        throw new Error(
+          "Ukuran halaman HTML melebihi batas."
+        );
+      }
+
+      html += decoder.decode(value, {
+        stream: true,
+      });
+    }
+
+    html += decoder.decode();
+
+    return html;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+/* ==================================================
+   SAFE HTML FETCH
+================================================== */
+
+async function fetchHtml(
+  startUrl: string,
+  baseUrl: URL
+): Promise<FetchedPage> {
+  let currentUrl = startUrl;
+
+  for (
+    let redirectCount = 0;
+    redirectCount <= MAX_REDIRECTS;
+    redirectCount++
+  ) {
+    const normalizedUrl = normalizeUrl(
+      currentUrl,
+      baseUrl
+    );
+
+    if (!normalizedUrl) {
+      throw new Error(
+        "URL halaman atau redirect tidak diizinkan."
+      );
+    }
+
+    const response = await fetch(
+      normalizedUrl,
+      {
+        method: "GET",
+
+        headers: {
+          "User-Agent": USER_AGENT,
+          Accept: "text/html,application/xhtml+xml",
+        },
+
+        signal: AbortSignal.timeout(TIMEOUT),
+
+        redirect: "manual",
+
+        cache: "no-store",
+      }
+    );
+
+    /* =========================================
+       HANDLE REDIRECTS BEFORE FOLLOWING
+    ========================================= */
+
+    if (REDIRECT_STATUSES.has(response.status)) {
+      const location =
+        response.headers.get("location");
+
+      await response.body?.cancel();
+
+      if (!location) {
+        throw new Error(
+          "Redirect tidak memiliki alamat tujuan."
+        );
+      }
+
+      if (redirectCount >= MAX_REDIRECTS) {
+        throw new Error(
+          "Jumlah redirect melebihi batas."
+        );
+      }
+
+      const redirectUrl = normalizeUrl(
+        location,
+        new URL(normalizedUrl)
+      );
+
+      if (!redirectUrl) {
+        throw new Error(
+          "Redirect ke domain lain atau URL yang tidak diizinkan ditolak."
+        );
+      }
+
+      currentUrl = redirectUrl;
+
+      continue;
+    }
+
+    /* =========================================
+       VALIDATE HTTP STATUS
+    ========================================= */
+
+    if (!response.ok) {
+      await response.body?.cancel();
+
+      throw new Error(
+        `Halaman gagal dimuat. HTTP ${response.status}.`
+      );
+    }
+
+    /* =========================================
+       VALIDATE CONTENT TYPE
+    ========================================= */
+
+    const contentType =
+      response.headers.get("content-type") || "";
+
+    if (
+      !contentType
+        .toLowerCase()
+        .includes("text/html")
+    ) {
+      await response.body?.cancel();
+
+      throw new Error(
+        "Respons bukan halaman HTML."
+      );
+    }
+
+    /* =========================================
+       READ LIMITED HTML
+    ========================================= */
+
+    const html = await readHtmlLimited(response);
+
+    return {
+      html,
+      url: normalizedUrl,
+    };
+  }
+
+  throw new Error(
+    "Gagal mengikuti redirect halaman."
+  );
+}
+
+/* ==================================================
+   HTML CLEANUP
+================================================== */
+
+function extractPageContent(
+  html: string
+): {
+  title: string;
+  content: string;
+  links: string[];
+} {
+  const $ = cheerio.load(html);
+
+  /* =========================================
+     REMOVE UNNECESSARY ELEMENTS
+  ========================================= */
+
+  $(
+    [
+      "script",
+      "style",
+      "noscript",
+      "iframe",
+      "svg",
+      "canvas",
+      "video",
+      "audio",
+      "nav",
+      "footer",
+      "header",
+      "button",
+      "form",
+      "[hidden]",
+      "[aria-hidden='true']",
+    ].join(",")
+  ).remove();
+
+  /* =========================================
+     REMOVE DECORATIVE ELEMENTS
+  ========================================= */
+
+  $(
+    [
+      ".navbar",
+      ".navigation",
+      ".menu",
+      ".sidebar",
+      ".cookie-banner",
+      ".social-links",
+    ].join(",")
+  ).remove();
+
+  /* =========================================
+     EXTRACT TITLE
+  ========================================= */
+
+  const title =
+    $("main h1").first().text().trim() ||
+    $("h1").first().text().trim() ||
+    $("title").first().text().trim() ||
+    "Portofolio Abdul Aziz";
+
+  /* =========================================
+     EXTRACT MAIN CONTENT
+  ========================================= */
+
+  const mainContent =
+    $("main").text().trim() ||
+    $("article").text().trim() ||
+    $("body").text().trim();
+
+  const content = mainContent
+    .replace(/\s+/g, " ")
+    .trim();
+
+  /* =========================================
+     EXTRACT LINKS
+  ========================================= */
+
+  const links = $("a[href]")
+    .map((_, element) => {
+      return $(element).attr("href") || null;
+    })
+    .get()
+    .filter(
+      (link): link is string =>
+        typeof link === "string" &&
+        link.trim().length > 0
+    );
+
+  return {
+    title,
+    content,
+    links,
+  };
+}
+
+/* ==================================================
+   PORTFOLIO CRAWLER
+================================================== */
+
 export async function crawlPortfolio(): Promise<PortfolioPage[]> {
   const base = getBaseUrl();
-  const startUrl = normalizeUrl(base.href, base);
+
+  const startUrl = normalizeUrl(
+    base.href,
+    base
+  );
 
   if (!startUrl) {
-    throw new Error("URL utama portofolio tidak valid.");
+    throw new Error(
+      "URL utama portofolio tidak valid."
+    );
   }
 
   const visited = new Set<string>();
   const pages: PortfolioPage[] = [];
 
+  /* =========================================
+     RECURSIVE CRAWLER
+  ========================================= */
+
   async function crawl(url: string): Promise<void> {
-    if (visited.has(url)) return;
+    const normalizedUrl = normalizeUrl(
+      url,
+      base
+    );
+
+    if (!normalizedUrl) return;
+
+    if (visited.has(normalizedUrl)) return;
+
     if (visited.size >= MAX_PAGES) return;
 
-    visited.add(url);
+    visited.add(normalizedUrl);
 
     try {
-      console.log("Mengunjungi:", url);
+      console.log(
+        "Mengunjungi:",
+        normalizedUrl
+      );
 
-      const response = await fetch(url, {
-        headers: {
-          "User-Agent": "TanyaSiAziz-PortfolioBot/1.0",
-          Accept: "text/html,application/xhtml+xml",
-        },
-        signal: AbortSignal.timeout(TIMEOUT),
-        redirect: "follow",
-        cache: "no-store",
-      });
+      /* =====================================
+         FETCH HTML SAFELY
+      ===================================== */
 
-      if (!response.ok) {
-        console.warn(
-          "Halaman gagal:",
-          url,
-          response.status
-        );
-        return;
-      }
+      const fetched = await fetchHtml(
+        normalizedUrl,
+        base
+      );
 
-      const finalUrl = new URL(response.url);
+      const finalUrl = new URL(fetched.url);
 
-      if (finalUrl.origin !== base.origin) {
-        console.warn("Redirect ke domain lain diabaikan:", url);
-        return;
-      }
+      /* =====================================
+         EXTRACT PAGE CONTENT
+      ===================================== */
 
-      const contentType =
-        response.headers.get("content-type") || "";
+      const extracted = extractPageContent(
+        fetched.html
+      );
 
-      if (!contentType.includes("text/html")) {
-        console.warn("Bukan halaman HTML:", url);
-        return;
-      }
-
-      const html = await response.text();
-      const $ = cheerio.load(html);
-
-      // Hapus elemen yang tidak dibutuhkan.
-      $(
-        [
-          "script",
-          "style",
-          "noscript",
-          "iframe",
-          "svg",
-          "canvas",
-          "video",
-          "audio",
-          "nav",
-          "footer",
-          "header",
-          "button",
-          "form",
-          "[hidden]",
-          "[aria-hidden='true']",
-        ].join(",")
-      ).remove();
-
-      // Hapus elemen dekoratif dan navigasi tambahan.
-      $(
-        [
-          ".navbar",
-          ".navigation",
-          ".menu",
-          ".sidebar",
-          ".cookie-banner",
-          ".social-links",
-        ].join(",")
-      ).remove();
-
-      const title =
-        $("main h1").first().text().trim() ||
-        $("h1").first().text().trim() ||
-        $("title").first().text().trim() ||
-        "Portofolio Abdul Aziz";
-
-      const mainContent =
-        $("main").text().trim() ||
-        $("article").text().trim() ||
-        $("body").text().trim();
-
-      const content = mainContent
-        .replace(/\s+/g, " ")
-        .trim();
-
-      if (content.length > 50) {
-        const normalizedPageUrl = normalizeUrl(
-          response.url || url,
-          base
-        );
-
+      if (
+        extracted.content.length >=
+        MIN_CONTENT_LENGTH
+      ) {
         pages.push({
-          title,
-          url: normalizedPageUrl || url,
-          content,
+          title: extracted.title,
+          url: fetched.url,
+          content: extracted.content,
         });
 
-        console.log("Berhasil mengambil:", title);
+        console.log(
+          "Berhasil mengambil:",
+          extracted.title
+        );
       } else {
-        console.warn("Konten terlalu sedikit:", url);
+        console.warn(
+          "Konten terlalu sedikit:",
+          fetched.url
+        );
       }
 
-      // Ambil semua link internal.
-      const links = $("a[href]")
-        .map((_, element) => {
-          const href = $(element).attr("href");
+      /* =====================================
+         NORMALIZE INTERNAL LINKS
+      ===================================== */
 
-          if (!href) return null;
+      const uniqueLinks = new Set<string>();
 
-          return normalizeUrl(href, base);
-        })
-        .get()
-        .filter(
-          (link): link is string => link !== null
+      for (const href of extracted.links) {
+        const link = normalizeUrl(
+          href,
+          finalUrl
         );
 
-      const uniqueLinks = [...new Set(links)];
+        if (
+          link &&
+          !visited.has(link)
+        ) {
+          uniqueLinks.add(link);
+        }
+      }
+
+      /* =====================================
+         CRAWL INTERNAL PAGES
+      ===================================== */
 
       for (const link of uniqueLinks) {
-        if (visited.size >= MAX_PAGES) break;
+        if (visited.size >= MAX_PAGES) {
+          break;
+        }
 
         await crawl(link);
       }
+
     } catch (error) {
-      console.error("Crawler gagal:", url);
+      console.error(
+        "Crawler gagal:",
+        normalizedUrl
+      );
 
       console.error(
         error instanceof Error
           ? error.message
-          : error
+          : "Kesalahan tidak diketahui."
       );
     }
   }
 
+  /* =========================================
+     START CRAWLING
+  ========================================= */
+
   console.log("================================");
   console.log("       TANYA SI AZIZ CRAWLER");
   console.log("================================");
+
   console.log("Domain:", base.origin);
   console.log("URL awal:", startUrl);
   console.log("Maksimal halaman:", MAX_PAGES);
+  console.log(
+    "Maksimal ukuran HTML:",
+    MAX_HTML_BYTES / 1024 / 1024,
+    "MB"
+  );
 
   await crawl(startUrl);
 
+  /* =========================================
+     CRAWLING SUMMARY
+  ========================================= */
+
   console.log("\nCrawling selesai.");
-  console.log("Total halaman berhasil:", pages.length);
-  console.log("Total URL dikunjungi:", visited.size);
+
+  console.log(
+    "Total halaman berhasil:",
+    pages.length
+  );
+
+  console.log(
+    "Total URL dikunjungi:",
+    visited.size
+  );
 
   return pages;
 }

@@ -104,6 +104,12 @@ const toolHints: Record<Tool, string> = {
   action: "Halaman portofolio mana yang ingin lu lihat?",
 };
 
+type NexaTheme = "auto" | "light" | "dark";
+
+function isNexaTheme(value: unknown): value is NexaTheme {
+  return value === "auto" || value === "light" || value === "dark";
+}
+
 const initial =
   "Halo! 👋 Gue **Tanya Si Aziz**, asisten virtual Abdul Aziz. Lu bisa ngobrol, analisis gambar/dokumen, atau membuat sesuatu..";
 
@@ -128,7 +134,7 @@ export default function Chatbot() {
 
   const [ready, setReady] = useState(false);
 
-const theme = "light" as const;
+const [theme, setTheme] = useState<NexaTheme>("light");
 
   const [historyEnabled, setHistoryEnabled] =
     useState(true);
@@ -225,8 +231,7 @@ const theme = "light" as const;
 
           setCurrentId(saved.currentId);
         }
-const [theme, setTheme] = useState<string>('light');
-        if (saved.theme) {
+        if (isNexaTheme(saved.theme)) {
           setTheme(saved.theme);
         }
 
@@ -1684,6 +1689,28 @@ const [theme, setTheme] = useState<string>('light');
       agar konteks chat tetap tersedia.
     </p>
 
+  </div>
+
+  {/* THEME SETTINGS */}
+
+  <div className="nexa-settings-section">
+    <label className="nexa-setting" htmlFor="nexa-theme-select">
+      <span>Tampilan</span>
+      <select
+        id="nexa-theme-select"
+        value={theme}
+        onChange={(e) => {
+          if (isNexaTheme(e.target.value)) {
+            setTheme(e.target.value);
+          }
+        }}
+        aria-label="Pilih tema tampilan"
+      >
+        <option value="light">Terang</option>
+        <option value="dark">Gelap</option>
+        <option value="auto">Ikuti sistem</option>
+      </select>
+    </label>
   </div>
 
   {/* EXPORT */}

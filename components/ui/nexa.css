@@ -2616,3 +2616,463 @@
   color: #ffffff !important;
   flex-shrink: 0;
 }
+
+/* ==================================================
+   NEXA ARTIFACTS - ADAPTIVE MARKDOWN & OUTPUT UI
+   Additive layer: preserves existing chatbot layout
+================================================== */
+
+/* RESPONSE RENDERER */
+
+.nexa-pro-root .nexa-response-renderer {
+  width: 100%;
+  min-width: 0;
+  color: var(--nx-text);
+  overflow-wrap: anywhere;
+}
+
+.nexa-pro-root .nexa-response-renderer > * + * {
+  margin-top: 0.8rem;
+}
+
+/* MARKDOWN TYPOGRAPHY */
+
+.nexa-pro-root .nexa-markdown .nexa-md-h1,
+.nexa-pro-root .nexa-markdown .nexa-md-h2,
+.nexa-pro-root .nexa-markdown .nexa-md-h3,
+.nexa-pro-root .nexa-markdown .nexa-md-h4 {
+  color: var(--nx-text);
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.nexa-pro-root .nexa-markdown .nexa-md-h1 {
+  font-size: 1.45rem;
+  margin: 1.15em 0 0.55em;
+}
+
+.nexa-pro-root .nexa-markdown .nexa-md-h2 {
+  font-size: 1.25rem;
+  margin: 1.1em 0 0.5em;
+}
+
+.nexa-pro-root .nexa-markdown .nexa-md-h3 {
+  font-size: 1.1rem;
+  margin: 1em 0 0.45em;
+}
+
+.nexa-pro-root .nexa-markdown .nexa-md-h4 {
+  font-size: 1rem;
+  margin: 0.9em 0 0.4em;
+}
+
+.nexa-pro-root .nexa-markdown .nexa-md-paragraph {
+  margin: 0 0 0.75em;
+  line-height: 1.7;
+}
+
+.nexa-pro-root .nexa-markdown .nexa-md-paragraph:last-child {
+  margin-bottom: 0;
+}
+
+.nexa-pro-root .nexa-markdown .nexa-md-list {
+  margin: 0.55em 0 0.8em;
+  padding-left: 1.5rem;
+  list-style: disc;
+}
+
+.nexa-pro-root .nexa-markdown .nexa-md-ordered {
+  list-style: decimal;
+}
+
+.nexa-pro-root .nexa-markdown .nexa-md-list li {
+  padding-left: 0.15rem;
+  margin: 0.25em 0;
+  line-height: 1.6;
+}
+
+.nexa-pro-root .nexa-markdown .nexa-md-quote {
+  margin: 0.9em 0;
+  padding: 0.65rem 0.85rem;
+  border-left: 3px solid var(--nx-muted);
+  border-radius: 0 8px 8px 0;
+  background: var(--nx-soft);
+  color: var(--nx-muted);
+}
+
+.nexa-pro-root .nexa-markdown .nexa-md-divider {
+  height: 1px;
+  border: 0;
+  margin: 1rem 0;
+  background: var(--nx-line);
+}
+
+/* GFM TASK LIST */
+
+.nexa-pro-root .nexa-markdown .contains-task-list {
+  padding-left: 0;
+  list-style: none;
+}
+
+.nexa-pro-root .nexa-markdown .nexa-task-checkbox {
+  width: 0.95rem;
+  height: 0.95rem;
+  margin: 0 0.45rem 0 0;
+  vertical-align: -0.12rem;
+  accent-color: var(--nx-accent);
+}
+
+/* INLINE CODE */
+
+.nexa-pro-root .nexa-markdown .nexa-inline-code {
+  display: inline;
+  padding: 0.12em 0.38em;
+  border: 1px solid var(--nx-line);
+  border-radius: 5px;
+  background: var(--nx-soft);
+  color: var(--nx-text);
+  font-size: 0.88em;
+  overflow-wrap: anywhere;
+}
+
+/* CODE BLOCK CARD */
+
+.nexa-pro-root .nexa-code-block {
+  width: 100%;
+  min-width: 0;
+  margin: 0.85rem 0;
+  overflow: hidden;
+  border: 1px solid var(--nx-line);
+  border-radius: 10px;
+  background: var(--nx-soft);
+}
+
+.nexa-pro-root .nexa-code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 36px;
+  padding: 0.4rem 0.65rem;
+  border-bottom: 1px solid var(--nx-line);
+  background: var(--nx-panel);
+}
+
+.nexa-pro-root .nexa-code-language {
+  min-width: 0;
+  color: var(--nx-muted);
+  font-size: 0.68rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.nexa-pro-root .nexa-code-block pre {
+  max-width: 100%;
+  max-height: 560px;
+  margin: 0;
+  padding: 0.85rem;
+  overflow: auto;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--nx-text);
+  white-space: pre;
+  tab-size: 2;
+  scrollbar-width: thin;
+}
+
+.nexa-pro-root .nexa-code-block pre code {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 0.78rem;
+  line-height: 1.65;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.nexa-pro-root .nexa-code-block button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 27px;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--nx-line);
+  border-radius: 6px;
+  background: var(--nx-panel);
+  color: var(--nx-text);
+  font-size: 0.68rem;
+  white-space: nowrap;
+}
+
+.nexa-pro-root .nexa-code-block button:hover:not(:disabled) {
+  background: var(--nx-soft);
+}
+
+/* RESPONSIVE MARKDOWN TABLES */
+
+.nexa-pro-root .nexa-table-wrapper {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  margin: 0.85rem 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border: 1px solid var(--nx-line);
+  border-radius: 9px;
+  scrollbar-width: thin;
+}
+
+.nexa-pro-root .nexa-table-wrapper .nexa-table {
+  width: 100%;
+  min-width: 360px;
+  margin: 0;
+  border: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.76rem;
+}
+
+.nexa-pro-root .nexa-table th,
+.nexa-pro-root .nexa-table td {
+  min-width: 85px;
+  padding: 0.6rem 0.7rem;
+  border: 0;
+  border-right: 1px solid var(--nx-line);
+  border-bottom: 1px solid var(--nx-line);
+  color: var(--nx-text);
+  text-align: left;
+  vertical-align: top;
+  line-height: 1.5;
+}
+
+.nexa-pro-root .nexa-table th {
+  background: var(--nx-soft);
+  font-weight: 700;
+}
+
+.nexa-pro-root .nexa-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.nexa-pro-root .nexa-table th:last-child,
+.nexa-pro-root .nexa-table td:last-child {
+  border-right: 0;
+}
+
+/* CHART CARD */
+
+.nexa-pro-root .nexa-chart-card {
+  width: 100%;
+  min-width: 0;
+  margin: 0.9rem 0;
+  padding: 0.85rem;
+  overflow: hidden;
+  border: 1px solid var(--nx-line);
+  border-radius: 11px;
+  background: var(--nx-panel);
+  color: var(--nx-text);
+}
+
+.nexa-pro-root .nexa-chart-card h1,
+.nexa-pro-root .nexa-chart-card h2,
+.nexa-pro-root .nexa-chart-card h3,
+.nexa-pro-root .nexa-chart-card p {
+  color: var(--nx-text);
+}
+
+.nexa-pro-root .nexa-chart-card .nexa-chart {
+  height: 250px;
+  min-height: 190px;
+  width: 100%;
+}
+
+.nexa-pro-root .nexa-chart-data {
+  width: 100%;
+  max-width: 100%;
+  margin-top: 0.75rem;
+  overflow-x: auto;
+}
+
+.nexa-pro-root .nexa-chart-data table {
+  min-width: 240px;
+  margin: 0;
+}
+
+.nexa-pro-root .nexa-artifact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.75rem;
+}
+
+.nexa-pro-root .nexa-artifact-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 32px;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--nx-line);
+  border-radius: 7px;
+  background: var(--nx-panel);
+  color: var(--nx-text);
+  font-size: 0.72rem;
+}
+
+/* HTML PREVIEW CARD */
+
+.nexa-pro-root .nexa-preview-card {
+  width: 100%;
+  min-width: 0;
+  margin: 0.9rem 0;
+  padding: 0.8rem;
+  overflow: hidden;
+  border: 1px solid var(--nx-line);
+  border-radius: 11px;
+  background: var(--nx-panel);
+  color: var(--nx-text);
+}
+
+.nexa-pro-root .nexa-preview-container {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--nx-line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.nexa-pro-root .nexa-preview-container iframe {
+  display: block;
+  width: 100%;
+  min-height: 260px;
+  border: 0;
+  background: #fff;
+}
+
+.nexa-pro-root .nexa-preview-card .nexa-tabs {
+  margin-bottom: 0.7rem;
+}
+
+.nexa-pro-root .nexa-preview-card pre {
+  max-height: 420px;
+  margin: 0;
+}
+
+/* GENERATED FILE CARD */
+
+.nexa-pro-root .nexa-file-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.65rem;
+  width: 100%;
+  min-width: 0;
+  margin: 0.85rem 0;
+  padding: 0.85rem;
+  border: 1px solid var(--nx-line);
+  border-radius: 10px;
+  background: var(--nx-panel);
+  color: var(--nx-text);
+}
+
+.nexa-pro-root .nexa-file-card strong,
+.nexa-pro-root .nexa-file-card p {
+  max-width: 100%;
+  color: var(--nx-text);
+  overflow-wrap: anywhere;
+}
+
+.nexa-pro-root .nexa-file-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--nx-muted);
+  font-size: 0.7rem;
+  line-height: 1.4;
+}
+
+.nexa-pro-root .nexa-file-card .nexa-primary {
+  min-height: 36px;
+}
+
+/* ACTION LINKS */
+
+.nexa-pro-root .nexa-action-list {
+  width: 100%;
+  min-width: 0;
+}
+
+.nexa-pro-root .nexa-action-list a {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.nexa-pro-root .nexa-action-list a span {
+  min-width: 0;
+}
+
+/* BUTTON STATES & FOCUS */
+
+.nexa-pro-root .nexa-code-block button:focus-visible,
+.nexa-pro-root .nexa-artifact-actions button:focus-visible,
+.nexa-pro-root .nexa-file-card button:focus-visible,
+.nexa-pro-root .nexa-action-list a:focus-visible {
+  outline: 2px solid #9285cb;
+  outline-offset: 2px;
+}
+
+/* MOBILE ARTIFACT LAYOUT */
+
+@media (max-width: 520px) {
+  .nexa-pro-root .nexa-chart-card,
+  .nexa-pro-root .nexa-preview-card,
+  .nexa-pro-root .nexa-file-card {
+    padding: 0.65rem;
+    border-radius: 9px;
+  }
+
+  .nexa-pro-root .nexa-chart-card .nexa-chart {
+    height: 215px;
+    min-height: 180px;
+  }
+
+  .nexa-pro-root .nexa-code-block pre {
+    max-height: 420px;
+    padding: 0.7rem;
+  }
+
+  .nexa-pro-root .nexa-table-wrapper .nexa-table {
+    font-size: 0.7rem;
+  }
+
+  .nexa-pro-root .nexa-table th,
+  .nexa-pro-root .nexa-table td {
+    padding: 0.5rem;
+  }
+
+  .nexa-pro-root .nexa-preview-container iframe {
+    min-height: 220px;
+  }
+}
+
+/* REDUCED MOTION */
+
+@media (prefers-reduced-motion: reduce) {
+  .nexa-pro-root .nexa-code-block *,
+  .nexa-pro-root .nexa-chart-card *,
+  .nexa-pro-root .nexa-preview-card * {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation-duration: 0.01ms !important;
+  }
+}

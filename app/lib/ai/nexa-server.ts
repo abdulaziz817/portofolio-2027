@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 
 import { LIMITS } from "./nexa-types";
 
@@ -6,18 +7,22 @@ import { LIMITS } from "./nexa-types";
 ================================================== */
 
 /* ==================================================
+   CONFIGURATION
+================================================== */
+
+const MAX_RATE_LIMIT_BUCKETS = 10_000;
+const MAX_RATE_LIMIT_KEY_LENGTH = 160;
+
+/* ==================================================
    CUSTOM API ERROR
 ================================================== */
 
 export class ApiError extends Error {
-
   constructor(
     message: string,
-
     public status = 500
   ) {
     super(message);
-
     this.name = "ApiError";
   }
 }
@@ -28,188 +33,111 @@ export class ApiError extends Error {
 
 export async function readLimited(
   request: Request,
-
   max: number
 ): Promise<Uint8Array> {
-
-  const length = Number(
-    request.headers.get("content-length") || 0
-  );
-
-  /* CHECK CONTENT LENGTH */
-
-  if (length > max) {
-    throw new ApiError(
-      "Ukuran data terlalu besar.",
-      413
-    );
+  if (!Number.isSafeInteger(max) || max <= 0) {
+    throw new ApiError("Batas ukuran request tidak valid.", 500);
   }
 
-  /* CHECK REQUEST BODY */
+  const contentLengthHeader = request.headers.get("content-length");
+
+  if (contentLengthHeader !== null) {
+    if (!/^\d+$/.test(contentLengthHeader.trim())) {
+      throw new ApiError("Header ukuran data tidak valid.", 400);
+    }
+
+    const contentLength = Number(contentLengthHeader);
+
+    if (!Number.isSafeInteger(contentLength)) {
+      throw new ApiError("Ukuran data tidak valid.", 400);
+    }
+
+    if (contentLength > max) {
+      throw new ApiError("Ukuran data terlalu besar.", 413);
+    }
+  }
 
   if (!request.body) {
-    throw new ApiError(
-      "Permintaan kosong.",
-      400
-    );
+    throw new ApiError("Permintaan kosong.", 400);
   }
 
-  const reader =
-    request.body.getReader();
-
+  const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
-
   let total = 0;
-
-  /* READ BODY STREAM */
 
   try {
     while (true) {
-
-      const {
-        done,
-        value,
-      } = await reader.read();
+      const { done, value } = await reader.read();
 
       if (done) break;
+      if (!value) continue;
 
       total += value.byteLength;
 
-      /* PROTECT SERVER FROM LARGE REQUEST */
-
       if (total > max) {
-
-        await reader
-          .cancel()
-          .catch(() => {});
-
-        throw new ApiError(
-          "Ukuran data terlalu besar.",
-          413
-        );
+        await reader.cancel().catch(() => undefined);
+        throw new ApiError("Ukuran data terlalu besar.", 413);
       }
 
       chunks.push(value);
     }
-
   } finally {
-
     reader.releaseLock();
-
   }
 
-  return Buffer.concat(chunks);
+  return Buffer.concat(chunks, total);
 }
 
 /* ==================================================
    VALIDATE BASE64 IMAGE
 ================================================== */
 
-export function validateImage(
-  image: unknown
-): string {
-
-  /* CHECK IMAGE TYPE */
-
+export function validateImage(image: unknown): string {
   if (typeof image !== "string") {
-    throw new ApiError(
-      "Format gambar tidak valid.",
-      400
-    );
+    throw new ApiError("Format gambar tidak valid.", 400);
   }
 
-  /* CHECK BASE64 SIZE */
+  const maxBase64Length = Math.ceil(LIMITS.image / 3) * 4;
 
-  const maxBase64Length =
-    Math.ceil(LIMITS.image / 3) * 4;
-
-  if (
-    image.length >
-    maxBase64Length + 128
-  ) {
-    throw new ApiError(
-      "Gambar maksimal 2 MB.",
-      413
-    );
+  if (image.length > maxBase64Length + 64) {
+    throw new ApiError("Gambar maksimal 2 MB.", 413);
   }
-
-  /* ALLOWED IMAGE FORMATS */
 
   const match =
-    /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(
-      image
-    );
+    /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(image);
 
   if (!match) {
-    throw new ApiError(
-      "Gunakan gambar JPG, PNG atau WEBP.",
-      400
-    );
+    throw new ApiError("Gunakan gambar JPG, PNG atau WEBP.", 400);
   }
 
   const mimeType = match[1];
-
   const base64 = match[2];
+  const bytes = Buffer.from(base64, "base64");
 
-  /* DECODE BASE64 */
-
-  const bytes = Buffer.from(
-    base64,
-    "base64"
-  );
-
-  /* CHECK IMAGE FILE SIZE */
-
-  if (
-    !bytes.length ||
-    bytes.length > LIMITS.image
-  ) {
-    throw new ApiError(
-      "Ukuran gambar tidak valid.",
-      413
-    );
+  if (!bytes.length || bytes.length > LIMITS.image) {
+    throw new ApiError("Ukuran gambar tidak valid.", 413);
   }
 
-  /* CHECK BASE64 VALIDITY */
-
-  if (
-    bytes.toString("base64") !== base64
-  ) {
-    throw new ApiError(
-      "Base64 gambar tidak valid.",
-      400
-    );
+  if (bytes.toString("base64") !== base64) {
+    throw new ApiError("Base64 gambar tidak valid.", 400);
   }
-
-  /* =========================================
-     VALIDATE IMAGE SIGNATURE
-  ========================================= */
 
   const isJpeg =
-    bytes[0] === 255 &&
-    bytes[1] === 216 &&
-    bytes[2] === 255;
+    bytes.length >= 3 &&
+    bytes[0] === 0xff &&
+    bytes[1] === 0xd8 &&
+    bytes[2] === 0xff;
 
-  const isPng = bytes
-    .subarray(0, 8)
-    .equals(
-      Buffer.from([
-        137,
-        80,
-        78,
-        71,
-        13,
-        10,
-        26,
-        10,
-      ])
+  const isPng =
+    bytes.length >= 8 &&
+    bytes.subarray(0, 8).equals(
+      Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
     );
 
   const isWebp =
-    bytes.toString("ascii", 0, 4) ===
-      "RIFF" &&
-    bytes.toString("ascii", 8, 12) ===
-      "WEBP";
+    bytes.length >= 12 &&
+    bytes.toString("ascii", 0, 4) === "RIFF" &&
+    bytes.toString("ascii", 8, 12) === "WEBP";
 
   const valid =
     (mimeType === "jpeg" && isJpeg) ||
@@ -217,10 +145,7 @@ export function validateImage(
     (mimeType === "webp" && isWebp);
 
   if (!valid) {
-    throw new ApiError(
-      "Isi file tidak sesuai format gambar.",
-      400
-    );
+    throw new ApiError("Isi file tidak sesuai format gambar.", 400);
   }
 
   return image;
@@ -231,113 +156,106 @@ export function validateImage(
 ================================================== */
 
 type Bucket = {
-
   day: string;
-
   count: number;
-
   minute: number;
-
   calls: number;
-
 };
 
-/* ==================================================
-   GLOBAL RATE LIMIT STORAGE
-================================================== */
+const globalState = globalThis as typeof globalThis & {
+  __nexaBuckets?: Map<string, Bucket>;
+};
 
-const globalState =
-  globalThis as typeof globalThis & {
-
-    __nexaBuckets?: Map<string, Bucket>;
-
-  };
-
-const buckets =
-  (globalState.__nexaBuckets ??=
-    new Map<string, Bucket>());
+const buckets = (globalState.__nexaBuckets ??= new Map<string, Bucket>());
 
 /* ==================================================
-   READ ENVIRONMENT NUMBER
+   ENVIRONMENT NUMBER
 ================================================== */
 
-function positiveEnv(
-  name: string,
+function positiveEnv(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (!raw?.trim()) return fallback;
 
-  fallback: number
-): number {
+  const value = Number(raw);
 
-  const value = Number(
-    process.env[name]
-  );
-
-  return Number.isSafeInteger(value) &&
-    value > 0
+  return Number.isSafeInteger(value) && value > 0
     ? value
     : fallback;
 }
 
 /* ==================================================
-   VALIDATE RATE LIMIT BUCKET
+   RATE LIMIT BUCKET HELPERS
 ================================================== */
 
-function nextBucket(
+function getNextBucket(
   key: string,
-
   daily: number,
-
-  rpm: number
+  rpm: number,
+  now: number
 ): Bucket {
+  const day = new Date(now).toISOString().slice(0, 10);
+  const minute = Math.floor(now / 60_000);
+  const current = buckets.get(key);
 
-  const day = new Date()
-    .toISOString()
-    .slice(0, 10);
+  const bucket: Bucket =
+    !current || current.day !== day
+      ? { day, count: 0, minute, calls: 0 }
+      : { ...current };
 
-  const minute = Math.floor(
-    Date.now() / 60000
-  );
-
-  let b = buckets.get(key);
-
-  /* RESET DAILY COUNTER */
-
-  b =
-    !b || b.day !== day
-      ? {
-          day,
-          count: 0,
-          minute,
-          calls: 0,
-        }
-      : { ...b };
-
-  /* RESET MINUTE COUNTER */
-
-  if (b.minute !== minute) {
-
-    b.minute = minute;
-
-    b.calls = 0;
-
+  if (bucket.minute !== minute) {
+    bucket.minute = minute;
+    bucket.calls = 0;
   }
 
-  /* CHECK QUOTA */
-
-  if (
-    b.count >= daily ||
-    b.calls >= rpm
-  ) {
+  if (bucket.count >= daily || bucket.calls >= rpm) {
     throw new ApiError(
       "Batas pemakaian Nexa tercapai. Coba lagi nanti.",
       429
     );
   }
 
-  b.count++;
+  bucket.count += 1;
+  bucket.calls += 1;
 
-  b.calls++;
+  return bucket;
+}
 
-  return b;
+function pruneBuckets(day: string): void {
+  for (const [key, bucket] of buckets) {
+    if (bucket.day !== day) buckets.delete(key);
+  }
+
+  while (buckets.size > MAX_RATE_LIMIT_BUCKETS - 2) {
+    const oldestKey = buckets.keys().next().value;
+    if (oldestKey === undefined) break;
+    buckets.delete(oldestKey);
+  }
+}
+
+function getVisitorKey(request: Request): string {
+  const configuredHeader = process.env.NEXA_TRUSTED_IP_HEADER?.trim();
+
+  if (!configuredHeader) {
+    return "shared";
+  }
+
+  // Only configure this header when the hosting reverse proxy overwrites it.
+  // Never trust a client-controlled forwarding header directly.
+  const raw = request.headers.get(configuredHeader);
+  const candidate = raw?.split(",")[0]?.trim() ?? "";
+
+  if (!candidate || candidate.length > 96) {
+    return "shared";
+  }
+
+  // Keep arbitrary header values from creating unbounded or malformed keys.
+  const normalized = candidate.replace(/^\[|\]$/g, "");
+
+  if (isIP(normalized) === 0) {
+    return "shared";
+  }
+
+  return normalized.slice(0, 96);
 }
 
 /* ==================================================
@@ -346,180 +264,78 @@ function nextBucket(
 
 export function limitRequest(
   request: Request,
+  kind: "chat" | "vision" | "audio"
+): void {
+  const now = Date.now();
+  const day = new Date(now).toISOString().slice(0, 10);
 
-  kind:
-    | "chat"
-    | "vision"
-    | "audio"
-) {
+  pruneBuckets(day);
 
-  const day = new Date()
-    .toISOString()
-    .slice(0, 10);
-
-  /* REMOVE EXPIRED COUNTERS */
-
-  for (const [key, b] of buckets) {
-
-    if (b.day !== day) {
-      buckets.delete(key);
-    }
-
-  }
-
-  /* =========================================
-     IDENTIFY VISITOR
-  ========================================= */
-
-  // Header IP hanya boleh dipercaya
-  // apabila berasal dari reverse proxy
-  // yang benar-benar tepercaya.
-  //
-  // Jika belum diatur, semua pengguna
-  // berbagi satu bucket konservatif.
-
-  const header =
-    process.env.NEXA_TRUSTED_IP_HEADER;
-
-  const raw = header
-    ? request.headers.get(header)
-    : null;
-
-  const ip = (
-    raw?.split(",")[0]?.trim() ||
-    "shared"
-  ).slice(0, 96);
-
-  /* =========================================
-     GLOBAL DAILY LIMITS
-  ========================================= */
+  const visitor = getVisitorKey(request);
+  const prefix = `NEXA_${kind.toUpperCase()}`;
 
   const globalDaily = positiveEnv(
-
-    "NEXA_" +
-      kind.toUpperCase() +
-      "_DAILY",
-
-    kind === "vision"
-      ? 40
-      : kind === "audio"
-        ? 30
-        : 70
+    `${prefix}_DAILY`,
+    kind === "vision" ? 40 : kind === "audio" ? 30 : 70
   );
-
-  /* =========================================
-     PER VISITOR DAILY LIMITS
-  ========================================= */
 
   const userDaily = positiveEnv(
-
-    "NEXA_" +
-      kind.toUpperCase() +
-      "_PER_USER",
-
-    kind === "vision"
-      ? 5
-      : kind === "audio"
-        ? 5
-        : 15
+    `${prefix}_PER_USER`,
+    kind === "vision" ? 5 : kind === "audio" ? 5 : 15
   );
 
-  /* =========================================
-     VALIDATE BOTH LIMITS
-  ========================================= */
+  const globalKey = `global:${kind}`;
+  const userKey = `visitor:${kind}:${visitor}`;
 
-  const globalKey =
-    "global:" + kind;
+  if (
+    globalKey.length > MAX_RATE_LIMIT_KEY_LENGTH ||
+    userKey.length > MAX_RATE_LIMIT_KEY_LENGTH
+  ) {
+    throw new ApiError("Konfigurasi rate limit tidak valid.", 500);
+  }
 
-  const userKey =
-    "visitor:" + kind + ":" + ip;
+  // Compute both buckets before writing either one, so a rejected visitor
+  // request does not consume a global request slot.
+  const globalNext = getNextBucket(globalKey, globalDaily, 8, now);
+  const userNext = getNextBucket(userKey, userDaily, 4, now);
 
-  const globalNext = nextBucket(
-    globalKey,
-    globalDaily,
-    8
-  );
-
-  const userNext = nextBucket(
-    userKey,
-    userDaily,
-    4
-  );
-
-  /* SAVE UPDATED COUNTERS */
-
-  buckets.set(
-    globalKey,
-    globalNext
-  );
-
-  buckets.set(
-    userKey,
-    userNext
-  );
+  buckets.set(globalKey, globalNext);
+  buckets.set(userKey, userNext);
 }
 
 /* ==================================================
    UNIVERSAL ERROR HANDLER
 ================================================== */
 
-export function errorMessage(
-  error: unknown
-): {
+export function errorMessage(error: unknown): {
   error: string;
   status: number;
 } {
-
-  /* CUSTOM API ERROR */
-
   if (error instanceof ApiError) {
-
     return {
       error: error.message,
-
       status: error.status,
     };
-
   }
-
-  /* TIMEOUT OR ABORT */
 
   if (
     error instanceof Error &&
-    [
-      "TimeoutError",
-      "AbortError",
-    ].includes(error.name)
+    ["TimeoutError", "AbortError"].includes(error.name)
   ) {
-
     return {
-
-      error:
-        "Waktu pemrosesan AI habis atau dibatalkan.",
-
+      error: "Waktu pemrosesan AI habis atau dibatalkan.",
       status: 504,
-
     };
-
   }
-
-  /* INTERNAL SERVER ERROR */
 
   console.error(
     "Nexa error:",
-
-    error instanceof Error
-      ? error.name
-      : "unknown"
+    error instanceof Error ? error.name : "unknown"
   );
 
   return {
-
-    error:
-      "Layanan Nexa sedang mengalami kendala. Coba lagi nanti.",
-
+    error: "Layanan Nexa sedang mengalami kendala. Coba lagi nanti.",
     status: 500,
-
   };
 }
 
@@ -527,12 +343,7 @@ export function errorMessage(
    GROQ API ERROR HANDLER
 ================================================== */
 
-export function groqError(
-  status: number
-): ApiError {
-
-  /* RATE LIMIT */
-
+export function groqError(status: number): ApiError {
   if (status === 429) {
     return new ApiError(
       "Kuota Groq mencapai batas. Coba lagi nanti.",
@@ -540,33 +351,16 @@ export function groqError(
     );
   }
 
-  /* INVALID API KEY OR MODEL */
-
-  if (
-    status === 401 ||
-    status === 403 ||
-    status === 404
-  ) {
-
+  if ([401, 403, 404].includes(status)) {
     return new ApiError(
       "Model atau akses Groq belum tersedia. Periksa konfigurasi server.",
       503
     );
-
   }
-
-  /* PAYLOAD TOO LARGE */
 
   if (status === 413) {
-
-    return new ApiError(
-      "Data terlalu besar untuk AI.",
-      413
-    );
-
+    return new ApiError("Data terlalu besar untuk AI.", 413);
   }
-
-  /* OTHER GROQ ERRORS */
 
   return new ApiError(
     "Groq gagal memproses permintaan. Periksa model, format input dan konfigurasi.",
@@ -578,26 +372,83 @@ export function groqError(
    SAFE URL VALIDATION
 ================================================== */
 
-export function safeUrl(
-  url: unknown
-): url is string {
+function isPrivateIpv4(hostname: string): boolean {
+  const parts = hostname.split(".").map(Number);
+  if (
+    parts.length !== 4 ||
+    parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)
+  ) {
+    return false;
+  }
 
-  if (typeof url !== "string") {
+  const [a, b] = parts;
+
+  return (
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 100 && b >= 64 && b <= 127) ||
+    a >= 224
+  );
+}
+
+function isPrivateIpv6(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+
+  return (
+    host === "::" ||
+    host === "::1" ||
+    host.startsWith("fc") ||
+    host.startsWith("fd") ||
+    /^fe[89ab]/.test(host) ||
+    host.startsWith("::ffff:127.") ||
+    host.startsWith("::ffff:10.") ||
+    host.startsWith("::ffff:192.168.")
+  );
+}
+
+export function safeUrl(url: unknown): url is string {
+  if (typeof url !== "string" || url.length > 2048) {
     return false;
   }
 
   try {
-
     const parsed = new URL(url);
 
-    return [
-      "https:",
-      "http:",
-    ].includes(parsed.protocol);
+    if (
+      !["https:", "http:"].includes(parsed.protocol) ||
+      parsed.username ||
+      parsed.password
+    ) {
+      return false;
+    }
 
+    const hostname = parsed.hostname.toLowerCase();
+
+    if (
+      hostname === "localhost" ||
+      hostname.endsWith(".localhost") ||
+      hostname.endsWith(".local") ||
+      hostname === "metadata.google.internal"
+    ) {
+      return false;
+    }
+
+    const ipVersion = isIP(hostname.replace(/^\[|\]$/g, ""));
+
+    if (ipVersion === 4 && isPrivateIpv4(hostname)) {
+      return false;
+    }
+
+    if (ipVersion === 6 && isPrivateIpv6(hostname)) {
+      return false;
+    }
+
+    return true;
   } catch {
-
     return false;
-
   }
 }

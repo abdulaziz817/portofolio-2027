@@ -75,6 +75,14 @@ type Result = {
 
 const enc = new TextEncoder();
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value)
+  );
+}
+
 /* ==================================================
    VALIDATE CHAT MEMORY
 ================================================== */
@@ -96,8 +104,8 @@ function parseHistory(
     .reverse()) {
 
     if (
-      !m ||
-      !["user", "assistant"].includes(m.role) ||
+      !isRecord(m) ||
+      (m.role !== "user" && m.role !== "assistant") ||
       typeof m.content !== "string" ||
       remaining <= 0
     ) {
@@ -195,6 +203,37 @@ function autoSearch(text: string): boolean {
 
 }
 
+
+/* ==================================================
+   AUTOMATIC CHART INTENT DETECTION
+================================================== */
+
+function isChartRequest(
+  text: string,
+  history: History[]
+): boolean {
+  const chartPattern =
+    /\b(grafik(?:nya)?|graph|chart(?:nya)?|cart(?:nya)?|diagram|plot|visualisasi data|candlestick|candle[ -]?stick|candle)\b/i;
+
+  if (chartPattern.test(text)) {
+    return true;
+  }
+
+  const shortFollowUp =
+    /\b(buatkan|buat|bikin|tampilkan|coba|lanjutkan|ubah|jadikan)\b/i.test(text) &&
+    /\b(itu|nya|dong|aja|tersebut|chart|grafik|cart)\b/i.test(text);
+
+  return (
+    text.length <= 180 &&
+    shortFollowUp &&
+    history.some(
+      (item) =>
+        item.role === "user" &&
+        chartPattern.test(item.content)
+    )
+  );
+}
+
 /* ==================================================
    VALIDATE AND REMOVE DUPLICATE SOURCES
 ================================================== */
@@ -211,19 +250,26 @@ function collectSources(
 
   for (const item of items) {
 
+    if (out.length >= 10) {
+      break;
+    }
+
+    const title =
+      typeof item?.title === "string"
+        ? item.title.trim().slice(0, 300)
+        : "";
+
     if (
-      item &&
-      typeof item.title === "string" &&
+      title &&
+      typeof item.url === "string" &&
+      item.url.length <= 2048 &&
       safeUrl(item.url) &&
-      !out.some((s) => s.url === item.url)
+      !out.some((source) => source.url === item.url)
     ) {
 
       out.push({
-
-        title: item.title,
-
+        title,
         url: item.url,
-
       });
 
     }
@@ -312,26 +358,23 @@ async function searchWeb(
 
   }
 
-  const data = await response.json();
+  const payload: unknown = await response
+    .json()
+    .catch(() => null);
 
-  const items: {
+  const rawResults =
+    isRecord(payload) && Array.isArray(payload.results)
+      ? payload.results
+      : [];
 
-    title?: unknown;
-
-    url?: unknown;
-
-    content?: unknown;
-
-  }[] = Array.isArray(data.results)
-    ? data.results
-    : [];
-
-  const valid = items.filter(
-    (x) =>
-      x &&
-      typeof x.title === "string" &&
-      safeUrl(x.url) &&
-      typeof x.content === "string"
+  const valid = rawResults.filter(
+    (item): item is Record<string, unknown> =>
+      isRecord(item) &&
+      typeof item.title === "string" &&
+      typeof item.url === "string" &&
+      item.url.length <= 2048 &&
+      safeUrl(item.url) &&
+      typeof item.content === "string"
   );
 
   return {
@@ -489,27 +532,31 @@ function streamCompletion(
 
         if (!value) return;
 
-        const json = JSON.parse(value);
+        const parsed: unknown = JSON.parse(value);
 
-        if (json.error) {
-
-          throw new Error(
-            "Upstream stream error"
-          );
-
+        if (!isRecord(parsed)) {
+          throw new Error("Invalid upstream stream event");
         }
 
-        if (
-          json.choices?.[0]?.finish_reason ===
-          "length"
-        ) {
+        if (parsed.error) {
+          throw new Error("Upstream stream error");
+        }
 
+        const choices = Array.isArray(parsed.choices)
+          ? parsed.choices
+          : [];
+        const choice = choices[0];
+        const choiceRecord = isRecord(choice) ? choice : null;
+        const delta =
+          choiceRecord && isRecord(choiceRecord.delta)
+            ? choiceRecord.delta
+            : null;
+
+        if (choiceRecord?.finish_reason === "length") {
           truncated = true;
-
         }
 
-        const text =
-          json.choices?.[0]?.delta?.content;
+        const text = delta?.content;
 
         // Hanya mengirim jawaban final.
         // Reasoning internal tidak dikirim
@@ -575,11 +622,12 @@ function streamCompletion(
 
           pending += decoder.decode(
             value,
-
-            {
-              stream: true,
-            }
+            { stream: true }
           );
+
+          if (pending.length > 1_000_000) {
+            throw new Error("Upstream stream event is too large");
+          }
 
           const lines = pending.split("\n");
 
@@ -721,18 +769,12 @@ export async function POST(
 
     try {
 
-      const body = JSON.parse(
+      const body: unknown = JSON.parse(
         Buffer.from(raw).toString("utf8")
       );
 
-      if (
-        !body ||
-        typeof body !== "object" ||
-        Array.isArray(body)
-      ) {
-
+      if (!isRecord(body)) {
         throw new Error();
-
       }
 
       data = body;
@@ -769,19 +811,15 @@ export async function POST(
 
     if (data.document != null) {
 
-      const d =
-        data.document as Record<string, unknown>;
+      const d = data.document;
 
       if (
-
+        !isRecord(d) ||
         typeof d.name !== "string" ||
-
         typeof d.text !== "string" ||
-
         !d.text.trim() ||
-
-        d.text.length > LIMITS.documentChars
-
+        d.text.length > LIMITS.documentChars ||
+        d.name.trim().length === 0
       ) {
 
         throw new ApiError(
@@ -792,11 +830,11 @@ export async function POST(
       }
 
       doc = {
-
-        name: d.name.slice(0, 150),
-
+        name: d.name
+          .replace(/[\u0000-\u001F\u007F]/g, " ")
+          .trim()
+          .slice(0, 150),
         text: d.text,
-
       };
 
     }
@@ -850,17 +888,27 @@ export async function POST(
     const history =
       parseHistory(data.history);
 
-    const tool: Tool =
+    const requestedTool: Tool =
       TOOLS.some((t) => t.id === data.tool)
         ? (data.tool as Tool)
         : "chat";
+
+    // Permintaan grafik eksplisit tidak boleh jatuh ke
+    // instruksi chat biasa hanya karena UI mengirim tool="chat".
+    const tool: Tool =
+      requestedTool === "chat" &&
+      !image &&
+      !doc &&
+      isChartRequest(question, history)
+        ? "chart"
+        : requestedTool;
 
     const search: Search =
       ["auto", "on", "off"].includes(
         String(data.search)
       )
         ? (data.search as Search)
-        : "on";
+        : "auto";
 
     const deep =
       data.deep === true;
@@ -901,7 +949,16 @@ export async function POST(
     }
 
     /* =========================================
-       7. GREETING MODE
+       7. APPLY RATE LIMIT
+    ========================================= */
+
+    limitRequest(
+      request,
+      image ? "vision" : "chat"
+    );
+
+    /* =========================================
+       8. GREETING MODE
     ========================================= */
 
     if (
@@ -934,18 +991,6 @@ export async function POST(
       );
 
     }
-
-    /* =========================================
-       8. APPLY RATE LIMIT
-    ========================================= */
-
-    limitRequest(
-
-      request,
-
-      image ? "vision" : "chat"
-
-    );
 
     /* =========================================
        9. GROQ API CONFIGURATION
@@ -1294,20 +1339,20 @@ Informasi: ${String(item.content ?? "").slice(0, 2000)}
 
     if (!response.ok) {
 
-      const info = await response
+      const info: unknown = await response
         .json()
         .catch(() => null);
 
+      const errorInfo =
+        isRecord(info) && isRecord(info.error)
+          ? info.error
+          : null;
+
       console.error(
-
         "Groq status:",
-
         response.status,
-
         model,
-
-        info?.error?.code
-
+        errorInfo?.code
       );
 
       throw groqError(
@@ -1349,12 +1394,25 @@ Informasi: ${String(item.content ?? "").slice(0, 2000)}
        19. NORMAL RESPONSE
     ========================================= */
 
-    const completion =
-      await response.json();
+    const completion: unknown = await response
+      .json()
+      .catch(() => null);
 
+    const choices =
+      isRecord(completion) && Array.isArray(completion.choices)
+        ? completion.choices
+        : [];
+    const firstChoice = isRecord(choices[0])
+      ? choices[0]
+      : null;
+    const assistantMessage =
+      firstChoice && isRecord(firstChoice.message)
+        ? firstChoice.message
+        : null;
     const answer =
-      completion.choices?.[0]
-        ?.message?.content?.trim();
+      typeof assistantMessage?.content === "string"
+        ? assistantMessage.content.trim()
+        : "";
 
     if (
 
@@ -1373,8 +1431,7 @@ Informasi: ${String(item.content ?? "").slice(0, 2000)}
 
     if (
 
-      completion.choices?.[0]?.finish_reason ===
-      "length"
+      firstChoice?.finish_reason === "length"
 
     ) {
 
