@@ -1,52 +1,90 @@
 
-// CREATED BY ALGHIFF
+ // CREATED BY ALGHIFF
 'use client'
 
 import { useState, FormEvent } from 'react'
 import { MdEmail } from 'react-icons/md'
-import { FaGithub, FaLinkedin, FaInstagram } from 'react-icons/fa'
+import { FaWhatsapp, FaInstagram } from 'react-icons/fa'
 
-// Ganti dengan informasi kontak kamu
+// ==========================================
+// INFORMASI KONTAK
+// ==========================================
+
+const WHATSAPP_NUMBER = '6287860592111'
+
 const CONTACT_LINKS = [
-  { icon: <MdEmail />, label: 'emailkamu@example.com', href: '#' },
-  { icon: <FaGithub />, label: 'github.com/username', href: '#' },
-  { icon: <FaLinkedin />, label: 'linkedin.com/in/username', href: '#' },
-  { icon: <FaInstagram />, label: '@username', href: '#' },
+  {
+    icon: <FaWhatsapp />,
+    label: 'WhatsApp',
+    href: `https://wa.me/${WHATSAPP_NUMBER}`,
+  },
+  {
+    icon: <FaInstagram />,
+    label: '@zizzzdul_',
+    href: 'https://www.instagram.com/zizzzdul_/',
+  },
+  {
+    icon: <MdEmail />,
+    label: 'zzzzzdul@gmail.com',
+    href: 'mailto:zzzzzdul@gmail.com',
+  },
 ]
-
-// Ganti dengan Formspree ID kamu
-const FORMSPREE_URL = '#'
 
 export default function Contact() {
   const [form, setForm] = useState({
     name: '',
-    email: '',
     message: '',
   })
 
-  const [status, setStatus] = useState<
-    'idle' | 'sending' | 'sent' | 'error'
-  >('idle')
+  const [error, setError] = useState('')
 
-  const handleSubmit = async (e: FormEvent) => {
+  // ==========================================
+  // KIRIM PESAN KE WHATSAPP
+  // ==========================================
+
+  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    setStatus('sending')
 
-    try {
-      const response = await fetch(FORMSPREE_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
-      })
+    const name = form.name.trim()
+    const message = form.message.trim()
 
-      if (!response.ok) {
-        throw new Error('Gagal mengirim pesan')
-      }
-
-      setStatus('sent')
-    } catch {
-      setStatus('error')
+    if (!name) {
+      setError('Silakan masukkan nama kamu.')
+      return
     }
+
+    if (message.length < 10) {
+      setError('Pesan minimal harus 10 karakter.')
+      return
+    }
+
+    const whatsappMessage = `
+Halo! Saya ingin menghubungi kamu melalui website.
+
+Nama: ${name}
+
+Pesan:
+${message}
+
+Terima kasih.
+    `.trim()
+
+    const whatsappURL = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
+      whatsappMessage
+    )}`
+
+    const newWindow = window.open(
+      whatsappURL,
+      '_blank',
+      'noopener,noreferrer'
+    )
+
+    // Jika popup diblokir, buka di tab yang sama
+    if (!newWindow) {
+      window.location.assign(whatsappURL)
+    }
+
+    setError('')
   }
 
   return (
@@ -58,7 +96,9 @@ export default function Contact() {
         padding: '7rem 3rem',
       }}
     >
-      <p className="section-label reveal">Kontak</p>
+      <p className="section-label reveal">
+        Kontak
+      </p>
 
       <h2
         className="font-display font-bold text-gradient-dim reveal"
@@ -80,7 +120,8 @@ export default function Contact() {
           alignItems: 'start',
         }}
       >
-        {/* Kiri */}
+        {/* KIRI: INFORMASI KONTAK */}
+
         <div>
           <p
             className="reveal"
@@ -91,9 +132,7 @@ export default function Contact() {
               marginBottom: '2rem',
             }}
           >
-            Terbuka untuk kesempatan magang, kolaborasi,
-            dan peluang pengembangan diri. Jika kamu memiliki
-            ide atau proyek menarik, jangan ragu untuk menghubungi saya.
+            Senang terhubung dengan orang baru, bertukar ide, dan menjelajahi berbagai kesempatan. Jangan ragu untuk menyapa atau memulai percakapan dengan saya
           </p>
 
           <div
@@ -107,6 +146,8 @@ export default function Contact() {
               <a
                 key={link.label}
                 href={link.href}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="reveal"
                 style={{
                   display: 'flex',
@@ -150,114 +191,80 @@ export default function Contact() {
           </div>
         </div>
 
-        {/* Kanan: Formulir */}
+        {/* KANAN: FORMULIR */}
+
         <div
           className="glass-card reveal"
-          style={{ padding: '2rem' }}
+          style={{
+            padding: '2rem',
+          }}
         >
-          {status === 'sent' ? (
+          <form
+            onSubmit={handleSubmit}
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '1rem',
+            }}
+          >
+            {/* INPUT NAMA */}
+
             <div
-              style={{
-                textAlign: 'center',
-                padding: '3rem 1rem',
-              }}
-            >
-              <div
-                style={{
-                  fontSize: '2rem',
-                  marginBottom: '1rem',
-                }}
-              >
-                ✓
-              </div>
-
-              <p
-                className="font-display font-bold"
-                style={{
-                  fontSize: '1.1rem',
-                  marginBottom: '0.5rem',
-                  color: 'var(--text-primary)',
-                }}
-              >
-                Pesan Berhasil Dikirim.
-              </p>
-
-              <p
-                style={{
-                  fontSize: '0.85rem',
-                  color: 'var(--text-secondary)',
-                }}
-              >
-                Terima kasih telah menghubungi saya.
-                Saya akan segera membalas pesan kamu.
-              </p>
-            </div>
-          ) : (
-            <form
-              onSubmit={handleSubmit}
               style={{
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '1rem',
+                gap: '0.5rem',
               }}
             >
-              {[
-                {
-                  label: 'Nama',
-                  type: 'text',
-                  key: 'name',
-                  placeholder: 'Masukkan nama lengkap',
-                },
-                {
-                  label: 'Email',
-                  type: 'email',
-                  key: 'email',
-                  placeholder: 'nama@email.com',
-                },
-              ].map((field) => (
-                <div
-                  key={field.key}
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '0.5rem',
-                  }}
-                >
-                  <label
-                    className="font-mono uppercase tracking-widest"
-                    style={{
-                      fontSize: '0.65rem',
-                      color: 'var(--text-muted)',
-                    }}
-                  >
-                    {field.label}
-                  </label>
+              <label
+                htmlFor="contact-name"
+                className="font-mono uppercase tracking-widest"
+                style={{
+                  fontSize: '0.65rem',
+                  color: 'var(--text-muted)',
+                }}
+              >
+                Nama
+              </label>
 
-                  <input
-                    type={field.type}
-                    required
-                    placeholder={field.placeholder}
-                    value={form[field.key as 'name' | 'email']}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        [field.key]: e.target.value,
-                      })
-                    }
-                    className="form-input"
-                    suppressHydrationWarning
-                  />
-                </div>
-              ))}
+              <input
+                id="contact-name"
+                type="text"
+                required
+                maxLength={100}
+                placeholder="Masukkan nama lengkap"
+                value={form.name}
+                onChange={(e) => {
+                  setForm({
+                    ...form,
+                    name: e.target.value,
+                  })
+                  setError('')
+                }}
+                className="form-input"
+                autoComplete="name"
+                suppressHydrationWarning
+              />
+            </div>
 
+            {/* INPUT PESAN */}
+
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.5rem',
+              }}
+            >
               <div
                 style={{
                   display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.5rem',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
                 }}
               >
                 <label
+                  htmlFor="contact-message"
                   className="font-mono uppercase tracking-widest"
                   style={{
                     fontSize: '0.65rem',
@@ -267,72 +274,113 @@ export default function Contact() {
                   Pesan
                 </label>
 
-                <textarea
-                  required
-                  placeholder="Tuliskan pesan atau proyek yang ingin didiskusikan..."
-                  value={form.message}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      message: e.target.value,
-                    })
-                  }
-                  className="form-textarea"
-                  suppressHydrationWarning
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={status === 'sending'}
-                style={{
-                  alignSelf: 'flex-start',
-                  padding: '1rem 2.5rem',
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '0.75rem',
-                  letterSpacing: '0.12em',
-                  textTransform: 'uppercase',
-                  color: '#ffffff',
-                  background:
-                    status === 'sending'
-                      ? 'rgba(0,0,0,0.35)'
-                      : 'linear-gradient(135deg, #111111, #444444)',
-                  border: 'none',
-                  borderRadius: 'var(--radius-sm)',
-                  transition: 'transform 0.3s, box-shadow 0.3s',
-                }}
-                onMouseEnter={(e) => {
-                  if (status !== 'sending') {
-                    (e.currentTarget as HTMLElement).style.transform =
-                      'translateY(-2px)'
-                    ;(e.currentTarget as HTMLElement).style.boxShadow =
-                      '0 8px 24px rgba(0,0,0,0.15)'
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  ;(e.currentTarget as HTMLElement).style.transform =
-                    'translateY(0)'
-                  ;(e.currentTarget as HTMLElement).style.boxShadow = 'none'
-                }}
-              >
-                {status === 'sending'
-                  ? 'Mengirim...'
-                  : 'Kirim Pesan →'}
-              </button>
-
-              {status === 'error' && (
-                <p
+                <span
                   style={{
-                    fontSize: '0.8rem',
-                    color: 'rgba(180,0,0,0.7)',
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: '0.6rem',
+                    color: 'var(--text-muted)',
                   }}
                 >
-                  Terjadi kesalahan. Periksa konfigurasi formulir
-                  atau coba kirim kembali.
-                </p>
-              )}
-            </form>
-          )}
+                  {form.message.length}/2000
+                </span>
+              </div>
+
+              <textarea
+                id="contact-message"
+                required
+                minLength={10}
+                maxLength={2000}
+                rows={5}
+                placeholder="Tuliskan pesan atau proyek yang ingin didiskusikan..."
+                value={form.message}
+                onChange={(e) => {
+                  setForm({
+                    ...form,
+                    message: e.target.value,
+                  })
+                  setError('')
+                }}
+                className="form-textarea"
+                suppressHydrationWarning
+              />
+            </div>
+
+            {/* PESAN ERROR */}
+
+            {error && (
+              <p
+                role="alert"
+                style={{
+                  fontSize: '0.8rem',
+                  color: 'rgba(180,0,0,0.8)',
+                  lineHeight: 1.6,
+                }}
+              >
+                {error}
+              </p>
+            )}
+
+            {/* TOMBOL KIRIM */}
+
+            <button
+              type="submit"
+              disabled={
+                !form.name.trim() ||
+                form.message.trim().length < 10
+              }
+              style={{
+                alignSelf: 'flex-start',
+                padding: '1rem 2.5rem',
+                fontFamily: 'var(--font-mono)',
+                fontSize: '0.75rem',
+                letterSpacing: '0.12em',
+                textTransform: 'uppercase',
+                color: '#ffffff',
+                background: 'linear-gradient(135deg, #111111, #444444)',
+                border: 'none',
+                borderRadius: 'var(--radius-sm)',
+                transition: 'transform 0.3s, box-shadow 0.3s, opacity 0.2s',
+                cursor: 'pointer',
+                opacity:
+                  !form.name.trim() ||
+                  form.message.trim().length < 10
+                    ? 0.5
+                    : 1,
+              }}
+              onMouseEnter={(e) => {
+                if (
+                  form.name.trim() &&
+                  form.message.trim().length >= 10
+                ) {
+                  (e.currentTarget as HTMLElement).style.transform =
+                    'translateY(-2px)'
+
+                  ;(e.currentTarget as HTMLElement).style.boxShadow =
+                    '0 8px 24px rgba(0,0,0,0.15)'
+                }
+              }}
+              onMouseLeave={(e) => {
+                ;(e.currentTarget as HTMLElement).style.transform =
+                  'translateY(0)'
+
+                ;(e.currentTarget as HTMLElement).style.boxShadow = 'none'
+              }}
+            >
+              Kirim Pesan →
+            </button>
+
+            <p
+              style={{
+                fontSize: '0.7rem',
+                color: 'var(--text-muted)',
+                lineHeight: 1.7,
+              }}
+            >
+              Pesan akan disiapkan melalui WhatsApp.
+              Tekan tombol kirim di WhatsApp untuk mengirimkannya.
+            </p>
+
+          </form>
         </div>
       </div>
     </section>
