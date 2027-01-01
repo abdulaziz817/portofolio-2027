@@ -1,5 +1,4 @@
 
-// CREATED BY ALGHIFF
 'use client'
 
 import Education from './Education'

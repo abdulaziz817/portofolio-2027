@@ -23,11 +23,11 @@ const CONTACT_LINKS = [
     label: '@zizzzdul_',
     href: 'https://www.instagram.com/zizzzdul_/',
   },
-  {
-    icon: <MdEmail />,
-    label: 'zzzzzdul@gmail.com',
-    href: 'mailto:zzzzzdul@gmail.com',
-  },
+{
+  icon: <MdEmail />,
+  label: 'hello@abdulaziz.my',
+  href: 'mailto:hello@abdulaziz.my',
+},
 ]
 
 export default function Contact() {
