@@ -1,8 +1,7 @@
 
- // CREATED BY ALGHIFF
 'use client'
 
-import { useState, FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { MdEmail } from 'react-icons/md'
 import { FaWhatsapp, FaInstagram } from 'react-icons/fa'
 
@@ -11,6 +10,27 @@ import { FaWhatsapp, FaInstagram } from 'react-icons/fa'
 // ==========================================
 
 const WHATSAPP_NUMBER = '6287860592111'
+const EMAIL_ADDRESS = 'hello@abdulaziz.my'
+
+const EMAIL_SUBJECT = 'Diskusi & Peluang Kerja Sama'
+
+const EMAIL_BODY = `Halo Abdul Aziz!
+
+Saya baru saja mengunjungi portfolio kamu di abdulaziz.my. Ada beberapa hal menarik yang ingin saya diskusikan terkait karya dan peluang kerja sama.
+
+Saya tertarik untuk mengenal lebih jauh tentang pekerjaan yang kamu lakukan dan membicarakan kemungkinan berkolaborasi.
+
+Kalau kamu berkenan, saya senang sekali jika kita bisa ngobrol lebih lanjut.
+
+Terima kasih atas waktunya!
+
+Salam,
+
+[Nama Pengirim]`
+
+// ==========================================
+// LINK KONTAK
+// ==========================================
 
 const CONTACT_LINKS = [
   {
@@ -23,12 +43,22 @@ const CONTACT_LINKS = [
     label: '@zizzzdul_',
     href: 'https://www.instagram.com/zizzzdul_/',
   },
-{
-  icon: <MdEmail />,
-  label: 'hello@abdulaziz.my',
-  href: 'mailto:hello@abdulaziz.my',
-},
+  {
+    icon: <MdEmail />,
+    label: EMAIL_ADDRESS,
+    href: `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
+      EMAIL_ADDRESS
+    )}&su=${encodeURIComponent(
+      EMAIL_SUBJECT
+    )}&body=${encodeURIComponent(
+      EMAIL_BODY
+    )}`,
+  },
 ]
+
+// ==========================================
+// MAIN COMPONENT
+// ==========================================
 
 export default function Contact() {
   const [form, setForm] = useState({
@@ -39,7 +69,7 @@ export default function Contact() {
   const [error, setError] = useState('')
 
   // ==========================================
-  // KIRIM PESAN KE WHATSAPP
+  // KIRIM PESAN WHATSAPP
   // ==========================================
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
@@ -59,33 +89,34 @@ export default function Contact() {
     }
 
     const whatsappMessage = `
-Halo! Saya ingin menghubungi kamu melalui website.
+Halo Abdul Aziz!
+
+Saya menghubungi kamu melalui website abdulaziz.my.
 
 Nama: ${name}
 
 Pesan:
 ${message}
 
-Terima kasih.
+Terima kasih!
     `.trim()
 
     const whatsappURL = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
       whatsappMessage
     )}`
 
-    const newWindow = window.open(
+    window.open(
       whatsappURL,
       '_blank',
       'noopener,noreferrer'
     )
 
-    // Jika popup diblokir, buka di tab yang sama
-    if (!newWindow) {
-      window.location.assign(whatsappURL)
-    }
-
     setError('')
   }
+
+  // ==========================================
+  // RENDER
+  // ==========================================
 
   return (
     <section
@@ -96,6 +127,9 @@ Terima kasih.
         padding: '7rem 3rem',
       }}
     >
+
+      {/* HEADER */}
+
       <p className="section-label reveal">
         Kontak
       </p>
@@ -120,9 +154,13 @@ Terima kasih.
           alignItems: 'start',
         }}
       >
-        {/* KIRI: INFORMASI KONTAK */}
+
+        {/* ================================= */}
+        {/* INFORMASI KONTAK */}
+        {/* ================================= */}
 
         <div>
+
           <p
             className="reveal"
             style={{
@@ -130,9 +168,12 @@ Terima kasih.
               color: 'var(--text-secondary)',
               lineHeight: 1.8,
               marginBottom: '2rem',
+              maxWidth: 450,
             }}
           >
-            Senang terhubung dengan orang baru, bertukar ide, dan menjelajahi berbagai kesempatan. Jangan ragu untuk menyapa atau memulai percakapan dengan saya
+            Terbuka untuk berdiskusi, bertukar ide,
+            dan menjajaki berbagai peluang kerja sama.
+            Jangan ragu untuk menghubungi saya.
           </p>
 
           <div
@@ -142,6 +183,7 @@ Terima kasih.
               gap: '1rem',
             }}
           >
+
             {CONTACT_LINKS.map((link, i) => (
               <a
                 key={link.label}
@@ -149,6 +191,7 @@ Terima kasih.
                 target="_blank"
                 rel="noopener noreferrer"
                 className="reveal"
+                aria-label={`Hubungi melalui ${link.label}`}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -157,41 +200,46 @@ Terima kasih.
                   fontSize: '0.75rem',
                   color: 'var(--text-secondary)',
                   textDecoration: 'none',
-                  transition: 'color 0.2s',
+                  transition: 'color 0.2s ease',
                   transitionDelay: `${i * 0.05}s`,
                 }}
-                onMouseEnter={(e) =>
-                  ((e.currentTarget as HTMLElement).style.color = '#000000')
-                }
-                onMouseLeave={(e) =>
-                  ((e.currentTarget as HTMLElement).style.color =
-                    'var(--text-secondary)')
-                }
+                onMouseEnter={e => {
+                  e.currentTarget.style.color = '#000000'
+                }}
+                onMouseLeave={e => {
+                  e.currentTarget.style.color =
+                    'var(--text-secondary)'
+                }}
               >
+
                 <span
                   style={{
-                    width: 32,
-                    height: 32,
+                    width: 36,
+                    height: 36,
                     border: '1px solid var(--border)',
                     borderRadius: 'var(--radius-sm)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    fontSize: '0.9rem',
+                    fontSize: '1rem',
                     flexShrink: 0,
-                    color: '#333333',
+                    color: 'var(--text-primary)',
                   }}
                 >
                   {link.icon}
                 </span>
 
                 {link.label}
+
               </a>
             ))}
+
           </div>
         </div>
 
-        {/* KANAN: FORMULIR */}
+        {/* ================================= */}
+        {/* FORMULIR PESAN */}
+        {/* ================================= */}
 
         <div
           className="glass-card reveal"
@@ -199,14 +247,16 @@ Terima kasih.
             padding: '2rem',
           }}
         >
+
           <form
             onSubmit={handleSubmit}
             style={{
               display: 'flex',
               flexDirection: 'column',
-              gap: '1rem',
+              gap: '1.25rem',
             }}
           >
+
             {/* INPUT NAMA */}
 
             <div
@@ -216,6 +266,7 @@ Terima kasih.
                 gap: '0.5rem',
               }}
             >
+
               <label
                 htmlFor="contact-name"
                 className="font-mono uppercase tracking-widest"
@@ -234,7 +285,7 @@ Terima kasih.
                 maxLength={100}
                 placeholder="Masukkan nama lengkap"
                 value={form.name}
-                onChange={(e) => {
+                onChange={e => {
                   setForm({
                     ...form,
                     name: e.target.value,
@@ -243,8 +294,8 @@ Terima kasih.
                 }}
                 className="form-input"
                 autoComplete="name"
-                suppressHydrationWarning
               />
+
             </div>
 
             {/* INPUT PESAN */}
@@ -256,6 +307,7 @@ Terima kasih.
                 gap: '0.5rem',
               }}
             >
+
               <div
                 style={{
                   display: 'flex',
@@ -263,6 +315,7 @@ Terima kasih.
                   alignItems: 'center',
                 }}
               >
+
                 <label
                   htmlFor="contact-message"
                   className="font-mono uppercase tracking-widest"
@@ -283,6 +336,7 @@ Terima kasih.
                 >
                   {form.message.length}/2000
                 </span>
+
               </div>
 
               <textarea
@@ -291,9 +345,9 @@ Terima kasih.
                 minLength={10}
                 maxLength={2000}
                 rows={5}
-                placeholder="Tuliskan pesan atau proyek yang ingin didiskusikan..."
+                placeholder="Tuliskan pesan atau kebutuhan Anda..."
                 value={form.message}
-                onChange={(e) => {
+                onChange={e => {
                   setForm({
                     ...form,
                     message: e.target.value,
@@ -301,8 +355,8 @@ Terima kasih.
                   setError('')
                 }}
                 className="form-textarea"
-                suppressHydrationWarning
               />
+
             </div>
 
             {/* PESAN ERROR */}
@@ -312,7 +366,7 @@ Terima kasih.
                 role="alert"
                 style={{
                   fontSize: '0.8rem',
-                  color: 'rgba(180,0,0,0.8)',
+                  color: '#b91c1c',
                   lineHeight: 1.6,
                 }}
               >
@@ -339,7 +393,7 @@ Terima kasih.
                 background: 'linear-gradient(135deg, #111111, #444444)',
                 border: 'none',
                 borderRadius: 'var(--radius-sm)',
-                transition: 'transform 0.3s, box-shadow 0.3s, opacity 0.2s',
+                transition: 'transform 0.3s ease, box-shadow 0.3s ease, opacity 0.2s ease',
                 cursor: 'pointer',
                 opacity:
                   !form.name.trim() ||
@@ -347,23 +401,21 @@ Terima kasih.
                     ? 0.5
                     : 1,
               }}
-              onMouseEnter={(e) => {
+              onMouseEnter={e => {
                 if (
                   form.name.trim() &&
                   form.message.trim().length >= 10
                 ) {
-                  (e.currentTarget as HTMLElement).style.transform =
+                  e.currentTarget.style.transform =
                     'translateY(-2px)'
 
-                  ;(e.currentTarget as HTMLElement).style.boxShadow =
+                  e.currentTarget.style.boxShadow =
                     '0 8px 24px rgba(0,0,0,0.15)'
                 }
               }}
-              onMouseLeave={(e) => {
-                ;(e.currentTarget as HTMLElement).style.transform =
-                  'translateY(0)'
-
-                ;(e.currentTarget as HTMLElement).style.boxShadow = 'none'
+              onMouseLeave={e => {
+                e.currentTarget.style.transform = 'translateY(0)'
+                e.currentTarget.style.boxShadow = 'none'
               }}
             >
               Kirim Pesan →
@@ -376,12 +428,13 @@ Terima kasih.
                 lineHeight: 1.7,
               }}
             >
-              Pesan akan disiapkan melalui WhatsApp.
-              Tekan tombol kirim di WhatsApp untuk mengirimkannya.
+              Pesan akan dilanjutkan melalui WhatsApp.
             </p>
 
           </form>
+
         </div>
+
       </div>
     </section>
   )
